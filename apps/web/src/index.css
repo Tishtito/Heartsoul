@@ -1,21 +1,21 @@
 @import "tailwindcss";
 
 /*
- * TheHeartSoul website palette: schoolbook navy and a berry heart,
- * with sky and sunflower kept for small moments.
+ * Heart and Soul website palette, taken from the logo:
+ * the dancer's yellow, the black wordmark, the grey ground and the gold ribbons.
  */
 @theme {
-  --font-display: "Bricolage Grotesque", ui-sans-serif, system-ui, sans-serif;
+  --font-display: "DM Serif Display", Georgia, serif;
   --font-sans: "Figtree", ui-sans-serif, system-ui, sans-serif;
 
-  --color-ink: #1b2a4a;
-  --color-ink-soft: #46557a;
-  --color-berry: #e2416b;
-  --color-berry-deep: #b8284f;
-  --color-sky: #e6f0fb;
-  --color-sun: #f5b83d;
-  --color-leaf: #2f8a68;
+  --color-ink: #1a1a1a;
+  --color-ink-soft: #57554f;
+  --color-sun: #fdd908;
+  --color-sun-deep: #e9c500;
+  --color-gold: #b8923a;
+  --color-mist: #e7e7e4;
   --color-paper: #ffffff;
+  --color-error: #b42318;
 }
 
 @layer base {
@@ -25,6 +25,9 @@
   body {
     @apply bg-paper font-sans text-ink antialiased;
   }
+  .font-display {
+    font-synthesis: none; /* the display face has a single weight */
+  }
   :focus-visible {
     outline: 3px solid var(--color-sun);
     outline-offset: 3px;
@@ -32,16 +35,20 @@
   }
 }
 
-/* The one moment of motion: the heart in the hero draws itself once. */
-.heart-draw {
-  stroke-dasharray: 1;
-  stroke-dashoffset: 1;
-  animation: heart-draw 2.2s cubic-bezier(0.65, 0, 0.35, 1) 0.3s forwards;
+/* The one moment of motion: the dancer leaps into the hero once. */
+.dancer-leap {
+  animation: dancer-leap 1.4s cubic-bezier(0.22, 1, 0.36, 1) 0.2s both;
+  transform-origin: 40% 90%;
 }
 
-@keyframes heart-draw {
+@keyframes dancer-leap {
+  from {
+    opacity: 0;
+    transform: translate(-40px, 60px) rotate(-10deg);
+  }
   to {
-    stroke-dashoffset: 0;
+    opacity: 1;
+    transform: none;
   }
 }
 
@@ -49,8 +56,7 @@
   html {
     scroll-behavior: auto;
   }
-  .heart-draw {
+  .dancer-leap {
     animation: none;
-    stroke-dashoffset: 0;
   }
 }

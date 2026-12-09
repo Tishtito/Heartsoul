@@ -14,9 +14,16 @@
     "build": "npm run build -w @heartsoul/admin && npm run build -w @heartsoul/portal && npm run build -w @heartsoul/web",
     "build:admin": "npm run build -w @heartsoul/admin",
     "build:portal": "npm run build -w @heartsoul/portal",
-    "build:web": "npm run build -w @heartsoul/web"
+    "build:web": "npm run build -w @heartsoul/web",
+    "typecheck": "tsc -b"
   },
   "engines": {
     "node": ">=20.19"
+  },
+  "devDependencies": {
+    "typescript": "^5.8.0",
+    "@types/react": "^19.1.0",
+    "@types/react-dom": "^19.1.0",
+    "vite": "^7.0.0"
   }
 }

@@ -1,0 +1,264 @@
+/** Shapes of the Laravel API responses used by the admin app. */
+import type { AttendanceStatus, NamedItem, RegisterStatus, Role } from "@heartsoul/shared";
+
+/** Laravel's paginator. */
+export interface Paginated<T> {
+  data: T[];
+  current_page: number;
+  last_page: number;
+  from: number | null;
+  to: number | null;
+  total: number;
+}
+
+export interface School {
+  id: number;
+  name: string;
+  code: string;
+  address?: string | null;
+  phone?: string | null;
+  email?: string | null;
+  head_teacher?: string | null;
+  backfill_limit_days?: number | null;
+  logo_url?: string | null;
+  is_active: boolean;
+  curricula: NamedItem[];
+  levels: NamedItem[];
+  learner_count: number;
+  class_count: number;
+  teacher_count: number;
+  today?: { rate: number | null } | null;
+}
+
+export interface Grade {
+  id: number;
+  name: string;
+  curriculum_id: number;
+  is_custom?: boolean;
+  curriculum?: NamedItem | null;
+}
+
+export interface AcademicYear {
+  id: number;
+  name: string;
+  start_date: string;
+  end_date: string;
+  is_current: boolean;
+}
+
+export interface Term {
+  id: number;
+  name: string;
+  start_date: string;
+  end_date: string;
+}
+
+export interface Lookups {
+  curricula: NamedItem[];
+  levels: NamedItem[];
+  grades: Grade[];
+  academic_years: AcademicYear[];
+}
+
+export interface TeacherUser {
+  id: number;
+  name: string;
+  email: string | null;
+  phone: string | null;
+  is_active: boolean;
+}
+
+export interface Teacher {
+  id: number;
+  staff_no: string;
+  gender: string | null;
+  user: TeacherUser;
+  classes: NamedItem[];
+}
+
+export interface SchoolClass {
+  id: number;
+  name: string;
+  stream: string | null;
+  grade_id: number;
+  class_teacher_id: number | null;
+  academic_year_id: number | null;
+  learner_count: number;
+  grade?: Grade | null;
+  class_teacher?: { id: number; user: { name: string } } | null;
+  academic_year?: NamedItem | null;
+}
+
+export interface LearnerGuardian {
+  id: number;
+  name: string;
+  phone: string;
+  email: string | null;
+  pivot?: { relationship: string | null; is_primary: boolean | number } | null;
+}
+
+export type LearnerStatus = "active" | "left" | "transferred";
+
+export interface Learner {
+  id: number;
+  admission_no: string;
+  first_name: string;
+  last_name: string;
+  full_name: string;
+  gender: string | null;
+  date_of_birth: string | null;
+  status: LearnerStatus;
+  school_class_id: number;
+  school_class?: NamedItem | null;
+  guardians: LearnerGuardian[];
+}
+
+export interface LearnerDetail {
+  learner: Learner;
+  attendance: {
+    rate: number | null;
+    present: number;
+    absent: number;
+    excused: number;
+    entries: { date: string; status: AttendanceStatus; reason: string | null }[];
+  } | null;
+}
+
+/** A register as the admin sees it (same endpoint the portal uses). */
+export interface RegisterView {
+  date: string;
+  class: { id: number; name: string };
+  register: {
+    id: number;
+    status: RegisterStatus;
+    signed_by?: string | null;
+    signed_at?: string | null;
+  } | null;
+  summary: Record<AttendanceStatus, number>;
+  learners: { id: number; name: string; admission_no: string; status: AttendanceStatus | null; reason: string | null }[];
+}
+
+export interface TodayClass {
+  class_id: number;
+  class: string;
+  class_teacher: string | null;
+  class_teacher_phone: string | null;
+  register_status: "signed" | "draft" | "not_started";
+  signed_at: string | null;
+  present: number;
+  absent: number;
+  excused: number;
+}
+
+export interface SchoolToday {
+  date: string;
+  is_school_day: boolean;
+  classes: TodayClass[];
+}
+
+export interface Admin {
+  id: number;
+  name: string;
+  email: string;
+  phone: string | null;
+  role: Extract<Role, "admin" | "super_admin">;
+  is_active: boolean;
+  last_login_at: string | null;
+  schools: NamedItem[];
+}
+
+/** Shown once in TempPasswordModal after an account is created or reset. */
+export interface TempPasswordInfo {
+  name: string;
+  login: string | null;
+  password: string;
+}
+
+export interface ImportError {
+  line: number;
+  reference: string | null;
+  messages: string[];
+}
+
+export interface ImportResult {
+  total_rows: number;
+  valid_rows: number;
+  failed_rows: number;
+  errors: ImportError[];
+  credentials?: { staff_no: string; name: string; login: string; temporary_password: string }[];
+}
+
+export interface ImportBatch {
+  id: number;
+  type: string;
+  file_name: string;
+  success_rows: number;
+  failed_rows: number;
+  created_at: string;
+  uploader?: { name: string } | null;
+}
+
+export interface AuditLog {
+  id: number;
+  action: string;
+  created_at: string;
+  user?: { name: string } | null;
+  new_values: AuditValues | null;
+}
+
+export type AuditValues = Record<string, unknown> & {
+  changes?: { learner_id: number; from: string; to: string }[];
+};
+
+export interface Holiday {
+  id: number;
+  date: string;
+  name: string;
+  school_id: number | null;
+  school?: NamedItem | null;
+}
+
+export interface Calendar {
+  academic_years: (AcademicYear & { terms: Term[] })[];
+  holidays: Holiday[];
+}
+
+/* Reports */
+
+export type DayMark = "P" | "A" | "E";
+
+export interface Counts {
+  present: number;
+  absent: number;
+  excused: number;
+  rate: number | null;
+}
+
+export interface ReportBase {
+  from: string;
+  to: string;
+  class?: NamedItem;
+  school?: NamedItem;
+  totals?: Counts;
+}
+
+export interface ClassReport extends ReportBase {
+  school_days: string[];
+  learners: (Counts & { learner_id: number; name: string; admission_no: string; days: Record<string, DayMark | null | undefined> })[];
+}
+
+export interface SchoolReport extends ReportBase {
+  classes: (Counts & {
+    class_id: number;
+    class: string;
+    class_teacher: string | null;
+    learners: number;
+    registers_signed: number;
+    registers_expected: number;
+  })[];
+}
+
+export interface AbsenceReport extends ReportBase {
+  threshold: number;
+  learners: (Counts & { learner_id: number; name: string; admission_no: string; class: string })[];
+}
