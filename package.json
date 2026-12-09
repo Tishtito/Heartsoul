@@ -8,7 +8,8 @@
     "apps/*"
   ],
   "scripts": {
-    "dev:admin": "npm run dev -w @heartsoul/admin",
+    "dev": "concurrently -k -n admin,portal,web -c yellow,cyan,magenta \"npm run dev:admin\" \"npm run dev:portal\" \"npm run dev:web\"",
+    "dev:admin":"npm run dev -w @heartsoul/admin",
     "dev:portal": "npm run dev -w @heartsoul/portal",
     "dev:web": "npm run dev -w @heartsoul/web",
     "build": "npm run build -w @heartsoul/admin && npm run build -w @heartsoul/portal && npm run build -w @heartsoul/web",
@@ -21,9 +22,10 @@
     "node": ">=20.19"
   },
   "devDependencies": {
-    "typescript": "^5.8.0",
     "@types/react": "^19.1.0",
     "@types/react-dom": "^19.1.0",
+    "concurrently": "^9.2.5",
+    "typescript": "^5.8.0",
     "vite": "^7.0.0"
   }
 }
