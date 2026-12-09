@@ -103,15 +103,7 @@ write("favicon.svg", icon(512, 0.88, 96, bold=7))  # thicker dancer so it reads 
 write("icon-square.svg", icon(512, 0.80, 0))       # apple-touch-icon (iOS rounds it)
 write("icon-maskable.svg", icon(512, 0.58, 0))     # Android maskable: dancer inside the safe zone
 
-# 5. Social share image (1200 x 630): light grey like the original artwork
-x0, y0, x1, y1 = bbox("dancer", *words)
-lw, lh = x1 - x0, y1 - y0
-s = 470 / lh
-tx = 600 - lw * s / 2 - x0 * s
-ty = 315 - lh * s / 2 - y0 * s - 10
-og = (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 630"><rect width="1200" height="630" fill="#E4E4E2"/>'
-      f'<g transform="translate({tx:.2f} {ty:.2f}) scale({s:.4f})">{path("dancer", YELLOW)}{"".join(path(w, INK) for w in words)}</g></svg>\n')
-write("og-image.svg", og)
+# 5. Social share image: rendered straight from the PDF artwork by tools/og-image.sh, not built here.
 
 # Rasters
 def png(src, dst, size, h="square"):
@@ -126,7 +118,6 @@ png("icon-square.svg", "apple-touch-icon.png", 180)
 png("icon.svg", "icon-192.png", 192)
 png("icon.svg", "icon-512.png", 512)
 png("icon-maskable.svg", "icon-maskable-512.png", 512)
-png("og-image.svg", "og-image.png", 1200, 630)
 png("logo.svg", "logo.png", 1200, None)
 subprocess.run(["convert", *(os.path.join(OUT, f"_fav{s}.png") for s in (16, 32, 48)), os.path.join(OUT, "favicon.ico")], check=True)
 for s in (16, 32, 48):
