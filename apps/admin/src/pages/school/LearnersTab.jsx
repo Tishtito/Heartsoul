@@ -1,0 +1,418 @@
+import { useEffect, useState } from "react";
+import {
+  Alert,
+  Badge,
+  Button,
+  Checkbox,
+  EmptyState,
+  Input,
+  Modal,
+  RateText,
+  Select,
+  Spinner,
+  Table,
+  Td,
+  Th,
+  formatDate,
+  today,
+  useApiData,
+  useDebounced,
+} from "@heartsoul/shared";
+import { api } from "../../api.js";
+
+const emptyGuardian = { name: "", phone: "", email: "", relationship: "", is_primary: true };
+
+function LearnerFormModal({ open, onClose, onSaved, school, learner, classes }) {
+  const [form, setForm] = useState(null);
+  const [error, setError] = useState(null);
+  const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    if (!open) return;
+    setError(null);
+    setForm({
+      admission_no: learner?.admission_no ?? "",
+      first_name: learner?.first_name ?? "",
+      last_name: learner?.last_name ?? "",
+      gender: learner?.gender ?? "",
+      date_of_birth: learner?.date_of_birth ?? "",
+      school_class_id: learner?.school_class_id ?? "",
+      guardians: learner?.guardians?.length
+        ? learner.guardians.map((g) => ({
+            name: g.name,
+            phone: g.phone,
+            email: g.email ?? "",
+            relationship: g.pivot?.relationship ?? "",
+            is_primary: Boolean(g.pivot?.is_primary),
+          }))
+        : [{ ...emptyGuardian }],
+    });
+  }, [open, learner]);
+
+  if (!form) return null;
+
+  const set = (key) => (e) => setForm({ ...form, [key]: e.target.value });
+  const setGuardian = (i, key, value) =>
+    setForm({ ...form, guardians: form.guardians.map((g, j) => (j === i ? { ...g, [key]: value } : key === "is_primary" && value ? { ...g, is_primary: false } : g)) });
+
+  const save = async (e) => {
+    e.preventDefault();
+    setBusy(true);
+    setError(null);
+    const body = {
+      ...form,
+      gender: form.gender || null,
+      date_of_birth: form.date_of_birth || null,
+      school_class_id: Number(form.school_class_id),
+      guardians: form.guardians.map((g) => ({ ...g, email: g.email || null, relationship: g.relationship || null })),
+    };
+    try {
+      if (learner) await api.put(`/learners/${learner.id}`, body);
+      else await api.post(`/schools/${school.id}/learners`, body);
+      onSaved();
+      onClose();
+    } catch (err) {
+      setError(err);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const fe = (name) => error?.field?.(name);
+
+  return (
+    <Modal
+      open={open}
+      onClose={onClose}
+      size="lg"
+      title={learner ? `Edit ${learner.full_name}` : "Add a learner"}
+      footer={
+        <>
+          <Button variant="secondary" onClick={onClose}>
+            Cancel
+          </Button>
+          <Button type="submit" form="learner-form" loading={busy}>
+            Save learner
+          </Button>
+        </>
+      }
+    >
+      <form id="learner-form" onSubmit={save} className="space-y-5">
+        {error && !Object.keys(error.errors || {}).length && <Alert>{error.message}</Alert>}
+        <div className="grid gap-4 sm:grid-cols-3">
+          <Input label="First name" required value={form.first_name} onChange={set("first_name")} error={fe("first_name")} />
+          <Input label="Last name" required value={form.last_name} onChange={set("last_name")} error={fe("last_name")} />
+          <Input label="Admission no" required value={form.admission_no} onChange={set("admission_no")} error={fe("admission_no")} />
+          <Select label="Class (PP1 / PP2 / Grade)" required value={form.school_class_id} onChange={set("school_class_id")} error={fe("school_class_id")}>
+            <option value="">Choose a class</option>
+            {classes?.map((c) => (
+              <option key={c.id} value={c.id}>
+                {c.name}
+              </option>
+            ))}
+          </Select>
+          <Select label="Gender" value={form.gender} onChange={set("gender")}>
+            <option value="">–</option>
+            <option value="female">Female</option>
+            <option value="male">Male</option>
+          </Select>
+          <Input label="Date of birth" type="date" max={today()} value={form.date_of_birth} onChange={set("date_of_birth")} error={fe("date_of_birth")} />
+        </div>
+
+        <div>
+          <div className="mb-2 flex items-center justify-between">
+            <h3 className="text-sm font-semibold text-stone-800">Parents / guardians</h3>
+            {form.guardians.length < 2 && (
+              <button type="button" className="text-sm font-medium text-brand-700 hover:underline" onClick={() => setForm({ ...form, guardians: [...form.guardians, { ...emptyGuardian, is_primary: false }] })}>
+                + Add second guardian
+              </button>
+            )}
+          </div>
+          <div className="space-y-3">
+            {form.guardians.map((g, i) => (
+              <div key={i} className="rounded-lg bg-stone-50 p-3">
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <Input label="Name" required value={g.name} onChange={(e) => setGuardian(i, "name", e.target.value)} error={fe(`guardians.${i}.name`)} />
+                  <Input label="Relationship" placeholder="Mother, Father, Guardian…" value={g.relationship} onChange={(e) => setGuardian(i, "relationship", e.target.value)} />
+                  <Input label="Phone (contact)" required value={g.phone} onChange={(e) => setGuardian(i, "phone", e.target.value)} error={fe(`guardians.${i}.phone`)} />
+                  <Input label="Email" type="email" value={g.email} onChange={(e) => setGuardian(i, "email", e.target.value)} error={fe(`guardians.${i}.email`)} />
+                </div>
+                <div className="mt-2 flex items-center justify-between">
+                  <Checkbox label="Primary contact" checked={g.is_primary} onChange={(e) => setGuardian(i, "is_primary", e.target.checked)} />
+                  {i > 0 && (
+                    <button type="button" className="text-xs text-red-600 hover:underline" onClick={() => setForm({ ...form, guardians: form.guardians.filter((_, j) => j !== i) })}>
+                      Remove
+                    </button>
+                  )}
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      </form>
+    </Modal>
+  );
+}
+
+function LearnerDetailModal({ learnerId, classes, onClose, onEdit, onChanged }) {
+  const { data, loading, reload } = useApiData(() => (learnerId ? api.get(`/learners/${learnerId}`) : null), [learnerId]);
+  const [action, setAction] = useState(null); // "transfer" | "left"
+  const [form, setForm] = useState({});
+  const [error, setError] = useState(null);
+
+  if (!learnerId) return null;
+  const l = data?.learner;
+  const att = data?.attendance;
+
+  const submit = async () => {
+    setError(null);
+    try {
+      if (action === "transfer") await api.post(`/learners/${l.id}/transfer`, { school_class_id: Number(form.school_class_id) });
+      else await api.post(`/learners/${l.id}/left`, { left_date: form.left_date || today(), left_reason: form.left_reason || null, status: form.status || "left" });
+      setAction(null);
+      reload();
+      onChanged();
+    } catch (err) {
+      setError(err.message);
+    }
+  };
+
+  return (
+    <Modal open onClose={onClose} size="lg" title={l ? l.full_name : "Learner"}>
+      {loading && !l ? (
+        <div className="flex justify-center py-10 text-brand-600">
+          <Spinner />
+        </div>
+      ) : (
+        l && (
+          <div className="space-y-5">
+            <dl className="grid gap-3 text-sm sm:grid-cols-3">
+              <div>
+                <dt className="text-stone-500">Admission no</dt>
+                <dd className="font-medium">{l.admission_no}</dd>
+              </div>
+              <div>
+                <dt className="text-stone-500">Class</dt>
+                <dd className="font-medium">{l.school_class?.name || "–"}</dd>
+              </div>
+              <div>
+                <dt className="text-stone-500">Status</dt>
+                <dd>
+                  <Badge tone={l.status === "active" ? "green" : "gray"}>{l.status}</Badge>
+                </dd>
+              </div>
+              <div>
+                <dt className="text-stone-500">Date of birth</dt>
+                <dd className="font-medium">{formatDate(l.date_of_birth) || "–"}</dd>
+              </div>
+              <div>
+                <dt className="text-stone-500">Gender</dt>
+                <dd className="font-medium capitalize">{l.gender || "–"}</dd>
+              </div>
+            </dl>
+
+            <div>
+              <h3 className="mb-2 text-sm font-semibold">Parents / guardians</h3>
+              <ul className="space-y-2">
+                {l.guardians.map((g) => (
+                  <li key={g.id} className="flex items-center justify-between rounded-lg bg-stone-50 px-3 py-2 text-sm">
+                    <span>
+                      <span className="font-medium">{g.name}</span>
+                      {g.pivot?.relationship && <span className="text-stone-500"> · {g.pivot.relationship}</span>}
+                      {g.pivot?.is_primary ? <Badge tone="brand" className="ml-2">Primary</Badge> : null}
+                    </span>
+                    <a href={`tel:+${g.phone}`} className="font-medium text-brand-700 hover:underline">
+                      +{g.phone}
+                    </a>
+                  </li>
+                ))}
+              </ul>
+            </div>
+
+            {att && (
+              <div>
+                <h3 className="mb-2 text-sm font-semibold">
+                  This month: <RateText rate={att.rate} />
+                  <span className="ml-2 font-normal text-stone-500">
+                    {att.present} present · {att.absent} absent · {att.excused} excused
+                  </span>
+                </h3>
+                <div className="flex flex-wrap gap-1">
+                  {[...att.entries].reverse().map((e) => (
+                    <span
+                      key={e.date}
+                      title={`${formatDate(e.date)}${e.reason ? ` · ${e.reason}` : ""}`}
+                      className={`flex h-7 w-7 items-center justify-center rounded text-xs font-semibold text-white ${
+                        e.status === "present" ? "bg-present" : e.status === "absent" ? "bg-absent" : "bg-excused"
+                      }`}
+                    >
+                      {e.status[0].toUpperCase()}
+                    </span>
+                  ))}
+                  {att.entries.length === 0 && <p className="text-sm text-stone-500">No registers recorded yet this month.</p>}
+                </div>
+              </div>
+            )}
+
+            {action ? (
+              <div className="rounded-lg ring-1 ring-stone-200 p-4">
+                {error && <Alert className="mb-3">{error}</Alert>}
+                {action === "transfer" ? (
+                  <Select label="Move to class" value={form.school_class_id || ""} onChange={(e) => setForm({ ...form, school_class_id: e.target.value })}>
+                    <option value="">Choose a class</option>
+                    {classes?.filter((c) => c.id !== l.school_class_id).map((c) => (
+                      <option key={c.id} value={c.id}>
+                        {c.name}
+                      </option>
+                    ))}
+                  </Select>
+                ) : (
+                  <div className="grid gap-3 sm:grid-cols-3">
+                    <Select label="Reason" value={form.status || "left"} onChange={(e) => setForm({ ...form, status: e.target.value })}>
+                      <option value="left">Left the school</option>
+                      <option value="transferred">Transferred to another school</option>
+                    </Select>
+                    <Input label="Date" type="date" value={form.left_date || today()} onChange={(e) => setForm({ ...form, left_date: e.target.value })} />
+                    <Input label="Note" value={form.left_reason || ""} onChange={(e) => setForm({ ...form, left_reason: e.target.value })} />
+                  </div>
+                )}
+                <div className="mt-3 flex justify-end gap-2">
+                  <Button variant="secondary" onClick={() => setAction(null)}>
+                    Cancel
+                  </Button>
+                  <Button onClick={submit} variant={action === "left" ? "danger" : "primary"}>
+                    Confirm
+                  </Button>
+                </div>
+              </div>
+            ) : (
+              <div className="flex flex-wrap justify-end gap-2 border-t border-stone-100 pt-4">
+                <Button variant="secondary" onClick={() => onEdit(l)}>
+                  Edit details
+                </Button>
+                <Button variant="secondary" onClick={() => { setForm({}); setAction("transfer"); }}>
+                  Change class
+                </Button>
+                {l.status === "active" && (
+                  <Button variant="secondary" onClick={() => { setForm({}); setAction("left"); }}>
+                    Mark as left
+                  </Button>
+                )}
+              </div>
+            )}
+          </div>
+        )
+      )}
+    </Modal>
+  );
+}
+
+export default function LearnersTab({ school }) {
+  const [filters, setFilters] = useState({ search: "", class_id: "", status: "active", page: 1 });
+  const search = useDebounced(filters.search);
+  const { data: classes } = useApiData(() => api.get(`/schools/${school.id}/classes`), [school.id]);
+  const { data, loading, error, reload } = useApiData(
+    () => api.get(`/schools/${school.id}/learners`, { search, class_id: filters.class_id, status: filters.status, page: filters.page }),
+    [school.id, search, filters.class_id, filters.status, filters.page],
+  );
+  const [editing, setEditing] = useState(null);
+  const [viewing, setViewing] = useState(null);
+
+  const setFilter = (key) => (e) => setFilters({ ...filters, [key]: e.target.value, page: 1 });
+
+  return (
+    <div className="space-y-4">
+      <div className="flex flex-wrap items-end gap-3">
+        <Input className="w-full sm:w-72" placeholder="Search name, adm no, parent phone…" value={filters.search} onChange={setFilter("search")} />
+        <Select value={filters.class_id} onChange={setFilter("class_id")} className="w-44">
+          <option value="">All classes</option>
+          {classes?.map((c) => (
+            <option key={c.id} value={c.id}>
+              {c.name}
+            </option>
+          ))}
+        </Select>
+        <Select value={filters.status} onChange={setFilter("status")} className="w-36">
+          <option value="active">Active</option>
+          <option value="left">Left</option>
+          <option value="transferred">Transferred</option>
+        </Select>
+        <Button className="ml-auto" onClick={() => setEditing("new")} disabled={!classes?.length}>
+          Add learner
+        </Button>
+      </div>
+      {classes?.length === 0 && <Alert tone="amber">Create a class first, then add learners to it.</Alert>}
+      <Alert>{error?.message}</Alert>
+
+      {loading && !data ? (
+        <div className="flex justify-center py-10 text-brand-600">
+          <Spinner />
+        </div>
+      ) : data?.data.length === 0 ? (
+        <EmptyState title="No learners found">Add learners one by one, or upload a class list in Bulk upload.</EmptyState>
+      ) : (
+        <>
+          <Table>
+            <thead>
+              <tr>
+                <Th>Name</Th>
+                <Th>Adm no</Th>
+                <Th>Class</Th>
+                <Th>Parent / guardian</Th>
+                <Th>Contact</Th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-stone-100">
+              {data?.data.map((l) => {
+                const g = [...l.guardians].sort((a, b) => Number(b.pivot?.is_primary) - Number(a.pivot?.is_primary))[0];
+                return (
+                  <tr key={l.id} className="cursor-pointer hover:bg-stone-50" onClick={() => setViewing(l.id)}>
+                    <Td className="font-medium text-stone-900">{l.full_name}</Td>
+                    <Td>{l.admission_no}</Td>
+                    <Td>{l.school_class?.name}</Td>
+                    <Td>{g ? `${g.name}${g.pivot?.relationship ? ` (${g.pivot.relationship})` : ""}` : "–"}</Td>
+                    <Td>{g ? `+${g.phone}` : "–"}</Td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </Table>
+          {data && data.last_page > 1 && (
+            <div className="flex items-center justify-between text-sm text-stone-600">
+              <span>
+                {data.from}–{data.to} of {data.total}
+              </span>
+              <div className="flex gap-2">
+                <Button variant="secondary" size="sm" disabled={data.current_page <= 1} onClick={() => setFilters({ ...filters, page: filters.page - 1 })}>
+                  Previous
+                </Button>
+                <Button variant="secondary" size="sm" disabled={data.current_page >= data.last_page} onClick={() => setFilters({ ...filters, page: filters.page + 1 })}>
+                  Next
+                </Button>
+              </div>
+            </div>
+          )}
+        </>
+      )}
+
+      <LearnerFormModal
+        open={Boolean(editing)}
+        learner={editing === "new" ? null : editing}
+        school={school}
+        classes={classes}
+        onClose={() => setEditing(null)}
+        onSaved={reload}
+      />
+      <LearnerDetailModal
+        learnerId={viewing}
+        classes={classes}
+        onClose={() => setViewing(null)}
+        onChanged={reload}
+        onEdit={(l) => {
+          setViewing(null);
+          setEditing(l);
+        }}
+      />
+    </div>
+  );
+}

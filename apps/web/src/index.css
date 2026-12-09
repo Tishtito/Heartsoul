@@ -1,0 +1,56 @@
+@import "tailwindcss";
+
+/*
+ * TheHeartSoul website palette: schoolbook navy and a berry heart,
+ * with sky and sunflower kept for small moments.
+ */
+@theme {
+  --font-display: "Bricolage Grotesque", ui-sans-serif, system-ui, sans-serif;
+  --font-sans: "Figtree", ui-sans-serif, system-ui, sans-serif;
+
+  --color-ink: #1b2a4a;
+  --color-ink-soft: #46557a;
+  --color-berry: #e2416b;
+  --color-berry-deep: #b8284f;
+  --color-sky: #e6f0fb;
+  --color-sun: #f5b83d;
+  --color-leaf: #2f8a68;
+  --color-paper: #ffffff;
+}
+
+@layer base {
+  html {
+    scroll-behavior: smooth;
+  }
+  body {
+    @apply bg-paper font-sans text-ink antialiased;
+  }
+  :focus-visible {
+    outline: 3px solid var(--color-sun);
+    outline-offset: 3px;
+    border-radius: 6px;
+  }
+}
+
+/* The one moment of motion: the heart in the hero draws itself once. */
+.heart-draw {
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  animation: heart-draw 2.2s cubic-bezier(0.65, 0, 0.35, 1) 0.3s forwards;
+}
+
+@keyframes heart-draw {
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  .heart-draw {
+    animation: none;
+    stroke-dashoffset: 0;
+  }
+}

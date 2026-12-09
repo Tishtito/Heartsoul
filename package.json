@@ -1,0 +1,22 @@
+{
+  "name": "heart-soul-frontend",
+  "private": true,
+  "version": "0.1.0",
+  "description": "HeartSoul frontends: admin app, teacher portal and company website",
+  "workspaces": [
+    "packages/*",
+    "apps/*"
+  ],
+  "scripts": {
+    "dev:admin": "npm run dev -w @heartsoul/admin",
+    "dev:portal": "npm run dev -w @heartsoul/portal",
+    "dev:web": "npm run dev -w @heartsoul/web",
+    "build": "npm run build -w @heartsoul/admin && npm run build -w @heartsoul/portal && npm run build -w @heartsoul/web",
+    "build:admin": "npm run build -w @heartsoul/admin",
+    "build:portal": "npm run build -w @heartsoul/portal",
+    "build:web": "npm run build -w @heartsoul/web"
+  },
+  "engines": {
+    "node": ">=20.19"
+  }
+}
