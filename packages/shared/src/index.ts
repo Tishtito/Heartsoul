@@ -12,3 +12,5 @@ export { CircleTabBar } from "./CircleTabBar";
 export type { CircleTabBarProps, CircleTabItem } from "./CircleTabBar";
 export { THEME_STORAGE_KEY, ThemeProvider, useTheme } from "./theme";
 export type { ResolvedTheme, ThemePreference } from "./theme";
+export { InstallPrompt } from "./InstallPrompt";
+export type { BeforeInstallPromptEvent } from "./InstallPrompt";
