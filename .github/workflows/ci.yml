@@ -2,7 +2,7 @@ name: CI
 
 on:
   push:
-    branches-ignore: [dev] # dev runs the same checks inside deploy.yml
+    branches-ignore: [dev, main] # dev and main run the same checks inside their deploy workflows
   pull_request:
 
 concurrency:
