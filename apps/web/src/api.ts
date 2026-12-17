@@ -1,0 +1,2 @@
+/** Base URL of the Laravel API, without a trailing slash. */
+export const API_URL = (import.meta.env.VITE_API_URL || "http://localhost:8000/api").replace(/\/$/, "");

@@ -262,3 +262,84 @@ export interface AbsenceReport extends ReportBase {
   threshold: number;
   learners: (Counts & { learner_id: number; name: string; admission_no: string; class: string })[];
 }
+
+/* Website content (see frontend/docs/website-api.md) */
+
+/** A title + body pair: home highlights, services, about values. */
+export interface Item {
+  title: string;
+  body: string;
+}
+
+/** Key "site": shared by every page (header, footer, contact details). */
+export interface SiteSection {
+  name: string;
+  tagline: string;
+  email: string;
+  phone: string;
+  location: string;
+  hours: string;
+  footer_text: string;
+  /** Integer 3–30: how long each hero slide shows. */
+  slide_seconds: number;
+}
+
+export interface HomeSection {
+  hero_title: string;
+  hero_body: string;
+  hero_primary_label: string;
+  hero_secondary_label: string;
+  intro_title: string;
+  intro_body: string;
+  highlights_title: string;
+  highlights: Item[];
+}
+
+export interface ServicesSection {
+  title: string;
+  intro: string;
+  items: Item[];
+}
+
+export interface AboutSection {
+  title: string;
+  intro: string;
+  story_title: string;
+  story_body: string;
+  values_title: string;
+  values: Item[];
+}
+
+export interface ContactSection {
+  title: string;
+  intro: string;
+  subjects: string[];
+}
+
+/** The editable sections, by the key used in `PUT /website/{key}`. */
+export interface WebsiteSections {
+  site: SiteSection;
+  home: HomeSection;
+  services: ServicesSection;
+  about: AboutSection;
+  contact: ContactSection;
+}
+
+export type SectionKey = keyof WebsiteSections;
+
+/** Public slide shape. */
+export interface Slide {
+  id: number;
+  image_url: string;
+  caption: string | null;
+}
+
+export interface AdminSlide extends Slide {
+  is_active: boolean;
+  sort_order: number;
+}
+
+/** `GET /website`: every section plus the active slides. */
+export interface WebsiteContent extends WebsiteSections {
+  slides: Slide[];
+}
