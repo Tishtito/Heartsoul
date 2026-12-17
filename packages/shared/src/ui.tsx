@@ -317,7 +317,7 @@ export interface TabItem<V extends string = string> {
 
 export function Tabs<V extends string = string>({ tabs, value, onChange }: { tabs: readonly TabItem<V>[]; value: V; onChange: (value: V) => void }) {
   return (
-    <div className="mb-6 overflow-x-auto border-b border-line">
+    <div className="mb-6 overflow-x-auto overflow-y-hidden border-b border-line">
       <nav className="-mb-px flex gap-6">
         {tabs.map((t) => (
           <button

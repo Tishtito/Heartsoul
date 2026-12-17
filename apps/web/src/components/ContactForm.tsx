@@ -1,7 +1,6 @@
 import { useState, type ChangeEvent, type FormEvent } from "react";
-import { site } from "../content";
-
-const API_URL = (import.meta.env.VITE_API_URL || "http://localhost:8000/api").replace(/\/$/, "");
+import { API_URL } from "../api";
+import { useSiteContent } from "../useSiteContent";
 
 const fieldClass =
   "mt-1.5 block w-full rounded-xl border-0 bg-white px-4 py-3 text-base text-ink ring-1 ring-ink/15 placeholder:text-ink-soft/60 focus:ring-2 focus:ring-ink focus:outline-none";
@@ -19,7 +18,9 @@ interface ContactFields {
 type Status = "idle" | "sending" | "sent" | "failed";
 
 export default function ContactForm() {
-  const empty: ContactFields = { name: "", email: "", phone: "", subject: "Admissions", message: "", website: "" };
+  const { site, contact } = useSiteContent().content;
+  const subjects = contact.subjects.length > 0 ? contact.subjects : ["General enquiry"];
+  const empty: ContactFields = { name: "", email: "", phone: "", subject: subjects[0], message: "", website: "" };
   const [form, setForm] = useState<ContactFields>(empty);
   const [errors, setErrors] = useState<Record<string, string[]>>({});
   const [status, setStatus] = useState<Status>("idle");
@@ -27,6 +28,9 @@ export default function ContactForm() {
 
   const set = (key: keyof ContactFields) => (e: ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>) =>
     setForm({ ...form, [key]: e.target.value });
+
+  /** The chosen subject, or the first one if the list changed (e.g. content arrived from the API). */
+  const subject = subjects.includes(form.subject) ? form.subject : subjects[0];
 
   const submit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
@@ -36,7 +40,7 @@ export default function ContactForm() {
       const res = await fetch(`${API_URL}/contact`, {
         method: "POST",
         headers: { "Content-Type": "application/json", Accept: "application/json" },
-        body: JSON.stringify(form),
+        body: JSON.stringify({ ...form, subject }),
       });
       const data: { errors?: Record<string, string[]> } = await res.json().catch(() => ({}));
       if (res.ok) {
@@ -106,11 +110,10 @@ export default function ContactForm() {
         </label>
         <label className="block sm:col-span-2">
           <span className="text-sm font-semibold">What is it about?</span>
-          <select value={form.subject} onChange={set("subject")} className={fieldClass}>
-            <option>Admissions</option>
-            <option>Arranging a school visit</option>
-            <option>Fees and payments</option>
-            <option>Something else</option>
+          <select value={subject} onChange={set("subject")} className={fieldClass}>
+            {subjects.map((s) => (
+              <option key={s}>{s}</option>
+            ))}
           </select>
         </label>
         <label className="block sm:col-span-2">
@@ -120,7 +123,7 @@ export default function ContactForm() {
             rows={5}
             value={form.message}
             onChange={set("message")}
-            placeholder="For admissions, tell us your child's age and which curriculum you are interested in."
+            placeholder="How can we help?"
             className={fieldClass}
             aria-invalid={Boolean(err("message"))}
           />

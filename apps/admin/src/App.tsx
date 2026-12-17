@@ -7,6 +7,7 @@ import ReportsPage from "./pages/ReportsPage";
 import AdminsPage from "./pages/AdminsPage";
 import SettingsPage from "./pages/SettingsPage";
 import AuditLogPage from "./pages/AuditLogPage";
+import WebsitePage from "./pages/WebsitePage";
 
 export default function App() {
   return (
@@ -37,6 +38,14 @@ export default function App() {
           element={
             <RequireAuth roles={["super_admin"]}>
               <AuditLogPage />
+            </RequireAuth>
+          }
+        />
+        <Route
+          path="website"
+          element={
+            <RequireAuth roles={["super_admin"]}>
+              <WebsitePage />
             </RequireAuth>
           }
         />
