@@ -24,7 +24,7 @@ const ROOT_FILES = ["favicon.ico", "favicon.svg", "apple-touch-icon.png", "icon-
 const WAVES = new Set(["wave-mesh.webp", "wave-ribbon.webp"]);
 
 /** Sources used only by brand/tools to make the PNGs; not needed on the site. */
-const SOURCE_ONLY = new Set(["README.md", "icon-maskable.svg", "icon-square.svg", "og-image.svg"]);
+const SOURCE_ONLY = new Set(["README.md", "icon-maskable.svg", "icon-square.svg"]);
 
 const TYPES: Record<string, string> = {
   ".svg": "image/svg+xml",

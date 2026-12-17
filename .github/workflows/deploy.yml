@@ -1,0 +1,101 @@
+name: Deploy frontends (staging)
+
+# Pushing to dev builds the admin app, teacher portal and website, uploads each as a new release
+# on the VPS and switches it live.
+# Needs the "staging" environment with:
+#   secrets   SSH_HOST, SSH_PORT, SSH_USER, SSH_PRIVATE_KEY, SSH_KNOWN_HOSTS
+#   variable  VITE_API_URL  (https://api.heartsoul.codepasstech.top/api)
+
+on:
+  push:
+    branches: [dev]
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-frontend-staging
+  cancel-in-progress: false # never stop a deploy half way
+
+env:
+  BASE_DIR: /home/tito/heartsoul/frontend
+  KEEP_RELEASES: 5
+
+jobs:
+  deploy:
+    name: Build and deploy
+    runs-on: ubuntu-latest
+    environment:
+      name: staging
+      url: https://admin.heartsoul.codepasstech.top
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: npm ci
+      - run: npm run typecheck
+
+      - name: Build admin, portal and website
+        env:
+          VITE_API_URL: ${{ vars.VITE_API_URL || 'https://api.heartsoul.codepasstech.top/api' }}
+        run: npm run build
+
+      - name: Set up SSH
+        env:
+          SSH_PRIVATE_KEY: ${{ secrets.SSH_PRIVATE_KEY }}
+          SSH_KNOWN_HOSTS: ${{ secrets.SSH_KNOWN_HOSTS }}
+        run: |
+          install -d -m 700 ~/.ssh
+          printf '%s\n' "$SSH_PRIVATE_KEY" > ~/.ssh/deploy_key
+          chmod 600 ~/.ssh/deploy_key
+          printf '%s\n' "$SSH_KNOWN_HOSTS" > ~/.ssh/known_hosts
+          {
+            echo "Host vps"
+            echo "  HostName ${{ secrets.SSH_HOST }}"
+            echo "  Port ${{ secrets.SSH_PORT || 22 }}"
+            echo "  User ${{ secrets.SSH_USER }}"
+            echo "  IdentityFile ~/.ssh/deploy_key"
+            echo "  IdentitiesOnly yes"
+            echo "  StrictHostKeyChecking yes"
+          } > ~/.ssh/config
+
+      - name: Upload releases
+        id: upload
+        run: |
+          RELEASE="$(date -u +%Y%m%d%H%M%S)-${GITHUB_SHA::7}"
+          echo "release=$RELEASE" >> "$GITHUB_OUTPUT"
+          for app in admin portal web; do
+            test -f "apps/$app/dist/index.html" || { echo "::error::apps/$app/dist is missing"; exit 1; }
+            ssh vps "mkdir -p '$BASE_DIR/$app/releases/$RELEASE'"
+            rsync -az --delete "apps/$app/dist/" "vps:$BASE_DIR/$app/releases/$RELEASE/"
+          done
+
+      # Switch all three only after every upload succeeded, so the apps go live together.
+      - name: Switch releases live
+        run: |
+          ssh vps "env BASE_DIR='$BASE_DIR' RELEASE='${{ steps.upload.outputs.release }}' KEEP='$KEEP_RELEASES' bash -s" <<'EOF'
+          set -euo pipefail
+          for app in admin portal web; do
+            dir="$BASE_DIR/$app"
+            ln -sfn "$dir/releases/$RELEASE" "$dir/current.tmp"
+            mv -Tf "$dir/current.tmp" "$dir/current"
+            echo "$app -> $RELEASE"
+            current="$(readlink -f "$dir/current")"
+            ls -1 "$dir/releases" | sort | head -n "-$KEEP" | while read -r old; do
+              [[ "$dir/releases/$old" == "$current" ]] || rm -rf -- "$dir/releases/$old"
+            done
+          done
+          EOF
+
+      - name: Check the sites respond
+        run: |
+          for url in https://admin.heartsoul.codepasstech.top https://portal.heartsoul.codepasstech.top https://heartsoul.codepasstech.top; do
+            ok=0
+            for i in 1 2 3; do
+              if curl -fsS --max-time 10 -o /dev/null "$url/"; then ok=1; break; fi
+              sleep 5
+            done
+            if [ "$ok" = 1 ]; then echo "OK  $url"; else echo "::error::$url did not respond with 200"; exit 1; fi
+          done

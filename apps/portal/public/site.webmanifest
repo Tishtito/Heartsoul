@@ -1,8 +1,10 @@
 {
+  "id": "/",
   "name": "Heart and Soul Teacher Portal",
   "short_name": "Registers",
   "description": "Take and sign your class register",
   "start_url": "/",
+  "scope": "/",
   "display": "standalone",
   "orientation": "portrait",
   "background_color": "#f8f6f0",

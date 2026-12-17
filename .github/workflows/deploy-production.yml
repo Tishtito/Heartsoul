@@ -1,0 +1,116 @@
+name: Deploy frontends (production)
+
+# Pushing to main builds the admin app, teacher portal and website against the production API and uploads
+# each over FTPS to the cPanel host. The deploy-runner cron job there switches them live within a minute;
+# this workflow waits for that result and shows the server's log.
+# Server side: deploy/cpanel/README.md in the Heartsoul-API repo.
+#
+# Needs the "production" environment with:
+#   secrets   FTP_HOST, FTP_USER, FTP_PASSWORD     (the deploy FTP account, rooted at ~/heartsoul/incoming)
+#   variable  VITE_API_URL  (https://api.theheartsoul.co.ke/api)
+#   optional  variables FTP_PORT, FTP_DIR
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      action:
+        description: "deploy: build and ship this branch. rollback: go back one release"
+        type: choice
+        options: [deploy, rollback]
+        default: deploy
+      app:
+        description: "rollback only: which app"
+        type: choice
+        options: [admin, portal, web]
+        default: admin
+      release:
+        description: "rollback only: the release to go back to (empty = the one before the live one)"
+        required: false
+
+concurrency:
+  group: deploy-frontend-production
+  cancel-in-progress: false # never stop a deploy half way
+
+env:
+  ACTION: ${{ inputs.action || 'deploy' }}
+
+jobs:
+  deploy:
+    name: ${{ inputs.action == 'rollback' && format('Roll back {0}', inputs.app) || 'Build and deploy' }}
+    runs-on: ubuntu-latest
+    environment:
+      name: production
+      url: https://admin.theheartsoul.co.ke
+    env:
+      FTP_HOST: ${{ secrets.FTP_HOST }}
+      FTP_USER: ${{ secrets.FTP_USER }}
+      FTP_PASSWORD: ${{ secrets.FTP_PASSWORD }}
+      FTP_PORT: ${{ vars.FTP_PORT || '21' }}
+      FTP_DIR: ${{ vars.FTP_DIR || '/' }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        if: env.ACTION == 'deploy'
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: npm ci
+        if: env.ACTION == 'deploy'
+      - run: npm run typecheck
+        if: env.ACTION == 'deploy'
+
+      - name: Build admin, portal and website
+        if: env.ACTION == 'deploy'
+        env:
+          VITE_API_URL: ${{ vars.VITE_API_URL || 'https://api.theheartsoul.co.ke/api' }}
+        run: npm run build
+
+      - name: Pack and upload releases
+        if: env.ACTION == 'deploy'
+        run: |
+          RELEASE="$(date -u +%Y%m%d%H%M%S)-${GITHUB_SHA::7}"
+          echo "RELEASE=$RELEASE" >> "$GITHUB_ENV"
+          for app in admin portal web; do
+            test -f "apps/$app/dist/index.html" || { echo "::error::apps/$app/dist is missing"; exit 1; }
+            test -f "apps/$app/dist/.htaccess" || { echo "::error::apps/$app/dist/.htaccess is missing"; exit 1; }
+            tar -czf "$RUNNER_TEMP/$app.tar.gz" -C "apps/$app/dist" .
+          done
+          # Upload all three before asking for any, so they go live in the same minute.
+          for app in admin portal web; do
+            bash .github/scripts/cpanel-ftp.sh send "$app" "$RELEASE" "$RUNNER_TEMP/$app.tar.gz"
+          done
+
+      - name: Wait for the server
+        if: env.ACTION == 'deploy'
+        run: |
+          failed=0
+          for app in admin portal web; do
+            bash .github/scripts/cpanel-ftp.sh wait "${app}__$RELEASE" 300 || failed=1
+          done
+          exit $failed
+
+      - name: Ask for rollback
+        if: env.ACTION == 'rollback'
+        env:
+          APP: ${{ inputs.app }}
+          TARGET: ${{ inputs.release }}
+        run: |
+          [[ -z "$TARGET" || "$TARGET" =~ ^[0-9]{14}-[0-9a-f]{7}$ ]] || { echo "::error::Release must look like 20261217093000-abc1234"; exit 1; }
+          NAME_PART="rollback-$(date -u +%Y%m%d%H%M%S)"
+          bash .github/scripts/cpanel-ftp.sh request "$APP" "$NAME_PART" "rollback $TARGET"
+          bash .github/scripts/cpanel-ftp.sh wait "${APP}__$NAME_PART" 300
+
+      - name: Check the sites respond
+        run: |
+          for url in https://admin.theheartsoul.co.ke https://portal.theheartsoul.co.ke https://theheartsoul.co.ke; do
+            ok=0
+            for i in 1 2 3; do
+              if curl -fsS --max-time 10 -o /dev/null "$url/"; then ok=1; break; fi
+              sleep 5
+            done
+            if [ "$ok" = 1 ]; then echo "OK  $url"; else echo "::error::$url did not respond with 200"; exit 1; fi
+          done

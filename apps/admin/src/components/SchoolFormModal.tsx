@@ -5,7 +5,6 @@ import type { Lookups, School } from "../types";
 
 interface SchoolForm {
   name: string;
-  code: string;
   address: string;
   phone: string;
   email: string;
@@ -20,7 +19,6 @@ type IdListKey = "curriculum_ids" | "level_ids";
 
 const empty: SchoolForm = {
   name: "",
-  code: "",
   address: "",
   phone: "",
   email: "",
@@ -107,8 +105,16 @@ export default function SchoolFormModal({ open, onClose, onSaved, school }: Scho
       <form id="school-form" onSubmit={save} className="space-y-4">
         {error && !Object.keys(error.errors || {}).length && <Alert>{error.message}</Alert>}
         <div className="grid gap-4 sm:grid-cols-3">
-          <Input className="sm:col-span-2" label="School name" required value={form.name} onChange={set("name")} error={fe("name")} />
-          <Input label="Code" required value={form.code} onChange={set("code")} error={fe("code")} hint="Short unique code, e.g. SCH-A" />
+          <Input
+            className={school ? "sm:col-span-2" : "sm:col-span-3"}
+            label="School name"
+            required
+            value={form.name}
+            onChange={set("name")}
+            error={fe("name")}
+          />
+          {/* The code is assigned by the system (HS-0001 ...) and can't be edited. */}
+          {school && <Input label="Code" value={school.code} readOnly disabled hint="Assigned automatically" />}
         </div>
 
         <fieldset>

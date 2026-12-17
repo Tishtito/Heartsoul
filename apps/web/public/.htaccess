@@ -1,0 +1,22 @@
+# Apache rules for production (cPanel). The staging VPS runs nginx and ignores this file.
+Options -Indexes
+DirectoryIndex index.html
+
+<IfModule mod_rewrite.c>
+  RewriteEngine On
+  RewriteBase /
+  # Send deep links (/login, /classes/12, ...) to the app; real files and folders are served as they are.
+  RewriteRule ^index\.html$ - [L]
+  RewriteCond %{REQUEST_URI} !^/\.well-known/
+  RewriteCond %{REQUEST_FILENAME} !-f
+  RewriteCond %{REQUEST_FILENAME} !-d
+  RewriteRule . /index.html [L]
+</IfModule>
+
+<IfModule mod_headers.c>
+  # (Long caching for /assets is set in assets/.htaccess.)
+  # The page, the service worker and the manifest must always be checked, or a deploy would not show up.
+  <FilesMatch "^(index\.html|sw\.js|registerSW\.js|workbox-.*\.js|.*\.webmanifest)$">
+    Header set Cache-Control "no-cache"
+  </FilesMatch>
+</IfModule>

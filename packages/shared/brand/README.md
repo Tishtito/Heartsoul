@@ -12,7 +12,7 @@ are exact traces of the artwork; the H, partly hidden behind the dancer's hand, 
 | `favicon.svg`, `favicon.ico` | Browser tab icon (thicker dancer so it reads at 16–32 px) |
 | `apple-touch-icon.png` | iPhone / iPad home screen (180 × 180) |
 | `icon-192.png`, `icon-512.png`, `icon-maskable-512.png` | Android / installable web app (see each app's `site.webmanifest`) |
-| `og-image.png` | Picture shown when the website link is shared (1200 × 630) |
+| `og-image.png` | Picture shown when a link to any of the three apps is shared (1200 × 630). Rendered straight from the PDF artwork (ribbons, tagline and all): `tools/og-image.sh logo.pdf` |
 | `wave-ribbon.webp`, `wave-mesh.webp` | Gold ribbons from the artwork, used in the website hero |
 
 Colours: dancer yellow `#FDD908`, wordmark `#1A1A1A`, artwork grey `#E7E7E4`.
