@@ -1,20 +1,8 @@
 import { useEffect, useState, type FocusEvent } from "react";
 import { Link } from "react-router";
+import { usePrefersReducedMotion } from "../useMediaQuery";
 import { useSiteContent } from "../useSiteContent";
 import { useSplashShowing } from "./Splash";
-
-function usePrefersReducedMotion(): boolean {
-  const query = "(prefers-reduced-motion: reduce)";
-  const [reduced, setReduced] = useState(() => typeof window !== "undefined" && window.matchMedia?.(query).matches);
-  useEffect(() => {
-    const mq = window.matchMedia?.(query);
-    if (!mq) return;
-    const onChange = () => setReduced(mq.matches);
-    mq.addEventListener("change", onChange);
-    return () => mq.removeEventListener("change", onChange);
-  }, []);
-  return reduced;
-}
 
 function usePageVisible(): boolean {
   const [visible, setVisible] = useState(() => typeof document === "undefined" || !document.hidden);

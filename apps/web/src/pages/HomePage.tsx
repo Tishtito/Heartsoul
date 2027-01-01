@@ -1,4 +1,5 @@
 import { Link } from "react-router";
+import BenefitsShowcase from "../components/BenefitsShowcase";
 import ContactCta from "../components/ContactCta";
 import HeroSlideshow from "../components/HeroSlideshow";
 import Paragraphs from "../components/Paragraphs";
@@ -36,23 +37,7 @@ export default function HomePage() {
         </div>
       </section>
 
-      {/* Highlights */}
-      {home.highlights.length > 0 && (
-        <section className="bg-mist py-20 sm:py-28">
-          <div className="mx-auto max-w-6xl px-5 sm:px-8">
-            <h2 className="max-w-[20ch] font-display text-4xl sm:text-5xl">{home.highlights_title}</h2>
-            <ul className="mt-12 grid gap-5 sm:grid-cols-2 lg:grid-cols-3 sm:mt-14">
-              {home.highlights.map((h, i) => (
-                <li key={i} className="rounded-[1.75rem] bg-white p-7 sm:p-8">
-                  <span className="block h-1.5 w-10 rounded-full bg-sun" aria-hidden="true" />
-                  <h3 className="mt-6 text-xl font-bold">{h.title}</h3>
-                  <p className="mt-2 leading-relaxed text-ink-soft">{h.body}</p>
-                </li>
-              ))}
-            </ul>
-          </div>
-        </section>
-      )}
+      <BenefitsShowcase title={home.highlights_title} items={home.highlights} />
 
       {/* Featured testimonial: the first one */}
       {featured && (

@@ -8,7 +8,7 @@
  *
  * In dev it answers those URLs from the folder; on build it copies the same files into dist/ at the same paths.
  * Usage in an app's vite.config.ts:  plugins: [react(), tailwindcss(), heartsoulBrand()]
- * The website also needs the hero ribbons:  heartsoulBrand({ waves: true })
+ * The website also needs the hero ribbons and the 3D dancer:  heartsoulBrand({ waves: true })
  */
 import { readFileSync, readdirSync, statSync } from "node:fs";
 import { dirname, extname, join } from "node:path";
@@ -20,8 +20,8 @@ const BRAND_DIR = join(dirname(fileURLToPath(import.meta.url)), "brand");
 /** Icons browsers and manifests look for at the site root. */
 const ROOT_FILES = ["favicon.ico", "favicon.svg", "apple-touch-icon.png", "icon-192.png", "icon-512.png", "icon-maskable-512.png", "og-image.png"];
 
-/** Large hero images used only by the website. */
-const WAVES = new Set(["wave-mesh.webp", "wave-ribbon.webp"]);
+/** Large files used only by the website: hero ribbons and the 3D dancer. */
+const WAVES = new Set(["wave-mesh.webp", "wave-ribbon.webp", "dancer.bin"]);
 
 /** Sources used only by brand/tools to make the PNGs; not needed on the site. */
 const SOURCE_ONLY = new Set(["README.md", "icon-maskable.svg", "icon-square.svg"]);
@@ -31,6 +31,7 @@ const TYPES: Record<string, string> = {
   ".png": "image/png",
   ".ico": "image/x-icon",
   ".webp": "image/webp",
+  ".bin": "application/octet-stream",
 };
 
 /** URL path (no leading slash) -> file in the brand folder. */
