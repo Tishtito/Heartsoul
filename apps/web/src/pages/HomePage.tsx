@@ -1,4 +1,5 @@
 import { Link } from "react-router";
+import BenefitsShowcase from "../components/BenefitsShowcase";
 import ContactCta from "../components/ContactCta";
 import HeroSlideshow from "../components/HeroSlideshow";
 import Paragraphs from "../components/Paragraphs";
@@ -16,7 +17,8 @@ function Arrow() {
 export default function HomePage() {
   usePageTitle();
   const { content } = useSiteContent();
-  const { home, services, about } = content;
+  const { home, services, about, testimonials } = content;
+  const featured = testimonials.items[0];
 
   const teasers = [
     { to: "/services", label: "Services", title: services.title, body: services.intro, dark: true },
@@ -35,26 +37,29 @@ export default function HomePage() {
         </div>
       </section>
 
-      {/* Highlights */}
-      {home.highlights.length > 0 && (
-        <section className="bg-mist py-20 sm:py-28">
-          <div className="mx-auto max-w-6xl px-5 sm:px-8">
-            <h2 className="max-w-[20ch] font-display text-4xl sm:text-5xl">{home.highlights_title}</h2>
-            <ul className="mt-12 grid gap-5 sm:grid-cols-2 lg:grid-cols-3 sm:mt-14">
-              {home.highlights.map((h, i) => (
-                <li key={i} className="rounded-[1.75rem] bg-white p-7 sm:p-8">
-                  <span className="block h-1.5 w-10 rounded-full bg-sun" aria-hidden="true" />
-                  <h3 className="mt-6 text-xl font-bold">{h.title}</h3>
-                  <p className="mt-2 leading-relaxed text-ink-soft">{h.body}</p>
-                </li>
-              ))}
-            </ul>
-          </div>
+      <BenefitsShowcase title={home.highlights_title} items={home.highlights} />
+
+      {/* Featured testimonial: the first one */}
+      {featured && (
+        <section className="py-20 sm:py-28">
+          <figure className="mx-auto max-w-4xl px-5 text-center sm:px-8">
+            <span className="mx-auto block h-1.5 w-10 rounded-full bg-sun" aria-hidden="true" />
+            <blockquote className="mt-8 font-display text-3xl leading-snug [text-wrap:balance] sm:text-4xl">“{featured.excerpt}”</blockquote>
+            <figcaption className="mt-8">
+              <p className="text-lg font-bold">{featured.name}</p>
+              <p className="text-ink-soft">
+                {featured.role}, {featured.organisation}
+              </p>
+            </figcaption>
+            <Link to="/testimonials" className="group mt-8 inline-flex items-center gap-2 font-bold">
+              {testimonials.title} <Arrow />
+            </Link>
+          </figure>
         </section>
       )}
 
       {/* Where to go next */}
-      <section className="py-20 sm:py-28">
+      <section className={featured ? "pb-20 sm:pb-28" : "py-20 sm:py-28"}>
         <div className="mx-auto grid max-w-6xl gap-5 px-5 sm:px-8 md:grid-cols-2">
           {teasers.map((t) => (
             <Link

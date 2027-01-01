@@ -22,6 +22,7 @@ import {
   type ApiError,
 } from "@heartsoul/shared";
 import { api } from "../../api";
+import { atCampus, classLabel } from "../../campuses";
 import type { Learner, LearnerDetail, LearnerStatus, Paginated, School, SchoolClass } from "../../types";
 
 interface GuardianForm {
@@ -50,13 +51,15 @@ interface LearnerFormModalProps {
   onClose: () => void;
   onSaved: () => void;
   school: School;
+  /** Campus picked on the page: a new learner joins a class there. */
+  campusId: number | null;
   learner: Learner | null;
   classes: SchoolClass[] | null;
 }
 
 const emptyGuardian: GuardianForm = { name: "", phone: "", email: "", relationship: "", is_primary: true };
 
-function LearnerFormModal({ open, onClose, onSaved, school, learner, classes }: LearnerFormModalProps) {
+function LearnerFormModal({ open, onClose, onSaved, school, campusId, learner, classes }: LearnerFormModalProps) {
   const [form, setForm] = useState<LearnerForm | null>(null);
   const [error, setError] = useState<ApiError | null>(null);
   const [busy, setBusy] = useState(false);
@@ -139,9 +142,9 @@ function LearnerFormModal({ open, onClose, onSaved, school, learner, classes }: 
           <Input label="Admission no" required value={form.admission_no} onChange={set("admission_no")} error={fe("admission_no")} />
           <Select label="Class (PP1 / PP2 / Grade)" required value={form.school_class_id} onChange={set("school_class_id")} error={fe("school_class_id")}>
             <option value="">Choose a class</option>
-            {classes?.map((c) => (
+            {classes?.filter(atCampus(learner ? null : campusId)).map((c) => (
               <option key={c.id} value={c.id}>
-                {c.name}
+                {classLabel(c, school)}
               </option>
             ))}
           </Select>
@@ -189,6 +192,7 @@ function LearnerFormModal({ open, onClose, onSaved, school, learner, classes }: 
 }
 
 interface LearnerDetailModalProps {
+  school: School;
   learnerId: number | null;
   classes: SchoolClass[] | null;
   onClose: () => void;
@@ -203,7 +207,7 @@ interface MoveForm {
   status?: string;
 }
 
-function LearnerDetailModal({ learnerId, classes, onClose, onEdit, onChanged }: LearnerDetailModalProps) {
+function LearnerDetailModal({ school, learnerId, classes, onClose, onEdit, onChanged }: LearnerDetailModalProps) {
   const { data, loading, reload } = useApiData(() => (learnerId ? api.get<LearnerDetail>(`/learners/${learnerId}`) : null), [learnerId]);
   const [action, setAction] = useState<"transfer" | "left" | null>(null);
   const [form, setForm] = useState<MoveForm>({});
@@ -245,6 +249,12 @@ function LearnerDetailModal({ learnerId, classes, onClose, onEdit, onChanged }: 
                 <dt className="text-fg-secondary">Class</dt>
                 <dd className="font-medium">{l.school_class?.name || "–"}</dd>
               </div>
+              {l.school_class?.campus && (
+                <div>
+                  <dt className="text-fg-secondary">Campus</dt>
+                  <dd className="font-medium">{l.school_class.campus.name}</dd>
+                </div>
+              )}
               <div>
                 <dt className="text-fg-secondary">Status</dt>
                 <dd>
@@ -312,7 +322,7 @@ function LearnerDetailModal({ learnerId, classes, onClose, onEdit, onChanged }: 
                     <option value="">Choose a class</option>
                     {classes?.filter((c) => c.id !== l.school_class_id).map((c) => (
                       <option key={c.id} value={c.id}>
-                        {c.name}
+                        {classLabel(c, school)}
                       </option>
                     ))}
                   </Select>
@@ -364,13 +374,13 @@ interface Filters {
   page: number;
 }
 
-export default function LearnersTab({ school }: { school: School }) {
+export default function LearnersTab({ school, campusId }: { school: School; campusId: number | null }) {
   const [filters, setFilters] = useState<Filters>({ search: "", class_id: "", status: "active", page: 1 });
   const search = useDebounced(filters.search);
   const { data: classes } = useApiData(() => api.get<SchoolClass[]>(`/schools/${school.id}/classes`), [school.id]);
   const { data, loading, error, reload } = useApiData(
-    () => api.get<Paginated<Learner>>(`/schools/${school.id}/learners`, { search, class_id: filters.class_id, status: filters.status, page: filters.page }),
-    [school.id, search, filters.class_id, filters.status, filters.page],
+    () => api.get<Paginated<Learner>>(`/schools/${school.id}/learners`, { search, campus_id: campusId, class_id: filters.class_id, status: filters.status, page: filters.page }),
+    [school.id, campusId, search, filters.class_id, filters.status, filters.page],
   );
   const [editing, setEditing] = useState<Learner | "new" | null>(null);
   const [viewing, setViewing] = useState<number | null>(null);
@@ -383,9 +393,9 @@ export default function LearnersTab({ school }: { school: School }) {
         <Input className="w-full sm:w-72" placeholder="Search name, adm no, parent phone…" value={filters.search} onChange={setFilter("search")} />
         <Select value={filters.class_id} onChange={setFilter("class_id")} className="w-44">
           <option value="">All classes</option>
-          {classes?.map((c) => (
+          {classes?.filter(atCampus(campusId)).map((c) => (
             <option key={c.id} value={c.id}>
-              {c.name}
+              {classLabel(c, school)}
             </option>
           ))}
         </Select>
@@ -415,6 +425,7 @@ export default function LearnersTab({ school }: { school: School }) {
                 <Th>Name</Th>
                 <Th>Adm no</Th>
                 <Th>Class</Th>
+                {school.campuses.length > 0 && <Th>Campus</Th>}
                 <Th>Parent / guardian</Th>
                 <Th>Contact</Th>
               </tr>
@@ -427,6 +438,7 @@ export default function LearnersTab({ school }: { school: School }) {
                     <Td className="font-medium text-fg">{l.full_name}</Td>
                     <Td>{l.admission_no}</Td>
                     <Td>{l.school_class?.name}</Td>
+                    {school.campuses.length > 0 && <Td>{l.school_class?.campus?.name}</Td>}
                     <Td>{g ? `${g.name}${g.pivot?.relationship ? ` (${g.pivot.relationship})` : ""}` : "–"}</Td>
                     <Td>{g ? `+${g.phone}` : "–"}</Td>
                   </tr>
@@ -454,6 +466,7 @@ export default function LearnersTab({ school }: { school: School }) {
 
       <LearnerFormModal
         open={Boolean(editing)}
+        campusId={campusId}
         learner={editing === "new" ? null : editing}
         school={school}
         classes={classes}
@@ -461,6 +474,7 @@ export default function LearnersTab({ school }: { school: School }) {
         onSaved={reload}
       />
       <LearnerDetailModal
+        school={school}
         learnerId={viewing}
         classes={classes}
         onClose={() => setViewing(null)}

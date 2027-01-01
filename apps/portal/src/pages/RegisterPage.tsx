@@ -31,7 +31,7 @@ interface RegisterResponse {
   date: string;
   can_edit: boolean;
   date_error?: string | null;
-  class: { id: number; name: string; school: string };
+  class: { id: number; name: string; school: string; campus: string | null };
   register: {
     status: RegisterStatus;
     signed_by?: string | null;
@@ -179,7 +179,7 @@ export default function RegisterPage() {
       <div className="mt-2 flex items-start justify-between gap-3">
         <div>
           <h1 className="font-display text-2xl font-semibold text-fg">{data?.class.name || "Register"}</h1>
-          <p className="text-sm text-fg-secondary">{data?.class.school}</p>
+          <p className="text-sm text-fg-secondary">{[data?.class.school, data?.class.campus].filter(Boolean).join(", ")}</p>
         </div>
         {data && <RegisterStatusBadge status={data.register?.status} />}
       </div>

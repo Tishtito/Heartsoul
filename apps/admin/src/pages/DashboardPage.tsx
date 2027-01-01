@@ -35,6 +35,11 @@ function SchoolCard({ school }: { school: School }) {
             <p className="mt-0.5 text-sm text-fg-secondary">
               <span className="text-fg-muted">Curriculum:</span> {school.curricula.map((c) => c.name).join(" / ") || "–"}
             </p>
+            {school.campuses.length > 0 && (
+              <p className="text-sm text-fg-secondary">
+                <span className="text-fg-muted">Campuses:</span> {school.campuses.map((c) => c.name).join(", ")}
+              </p>
+            )}
             <p className="text-sm text-fg-secondary">
               <span className="text-fg-muted">Levels:</span> {school.levels.map((l) => l.name).join(" / ") || "–"}
             </p>
@@ -71,7 +76,8 @@ export default function DashboardPage() {
       <PageHeader
         title={`Hello, ${user.name.split(" ")[0]}`}
         subtitle={formatLongDate(today())}
-        actions={<Button onClick={() => setCreating(true)}>Add school</Button>}
+        // Admins who only have campuses can't add schools.
+        actions={(user.role === "super_admin" || !schools?.length || schools.some((s) => s.can_manage)) && <Button onClick={() => setCreating(true)}>Add school</Button>}
       />
 
       <Alert>{error?.message}</Alert>

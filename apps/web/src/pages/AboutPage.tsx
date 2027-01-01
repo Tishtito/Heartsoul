@@ -43,6 +43,40 @@ export default function AboutPage() {
         </section>
       )}
 
+      {/* Partner schools */}
+      {about.partners.length > 0 && (
+        <section className="py-20 sm:py-28">
+          <div className="mx-auto max-w-6xl px-5 sm:px-8">
+            <h2 className="max-w-[20ch] font-display text-4xl sm:text-5xl">{about.partners_title}</h2>
+            <ul className="mt-12 grid gap-x-10 sm:mt-14 sm:grid-cols-2">
+              {about.partners.map((p, i) => (
+                <li key={i} className="border-t border-ink/10 py-5">
+                  <h3 className="text-xl font-bold">{p.title}</h3>
+                  <p className="mt-1 leading-relaxed text-ink-soft">{p.body}</p>
+                </li>
+              ))}
+            </ul>
+          </div>
+        </section>
+      )}
+
+      {/* Competitions */}
+      {about.competitions.length > 0 && (
+        <section className="bg-ink py-20 text-white sm:py-28">
+          <div className="mx-auto grid max-w-6xl gap-12 px-5 sm:px-8 lg:grid-cols-[1fr_1.5fr] lg:gap-16">
+            <h2 className="max-w-[14ch] font-display text-4xl sm:text-5xl">{about.competitions_title}</h2>
+            <dl>
+              {about.competitions.map((c, i) => (
+                <div key={i} className="grid gap-1 border-t border-white/15 py-6 sm:grid-cols-[12rem_1fr] sm:gap-6">
+                  <dt className="font-display text-2xl text-sun">{c.title}</dt>
+                  <dd className="text-lg leading-relaxed text-white/80">{c.body}</dd>
+                </div>
+              ))}
+            </dl>
+          </div>
+        </section>
+      )}
+
       <ContactCta />
     </>
   );

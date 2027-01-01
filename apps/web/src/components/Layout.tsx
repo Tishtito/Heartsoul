@@ -6,6 +6,8 @@ export const NAV = [
   { to: "/", label: "Home" },
   { to: "/services", label: "Services" },
   { to: "/about", label: "About" },
+  { to: "/team", label: "Team" },
+  { to: "/testimonials", label: "Testimonials" },
   { to: "/contact", label: "Contact" },
 ];
 
@@ -36,7 +38,7 @@ function Header({ overlay }: { overlay: boolean }) {
           <img src="/brand/logo-horizontal-light.svg" alt={content.site.name} className="h-9 w-auto sm:h-11" />
         </Link>
 
-        <nav aria-label="Main" className="hidden items-center gap-1 md:flex">
+        <nav aria-label="Main" className="hidden items-center gap-1 lg:flex">
           {NAV.map((n) => (
             <NavLink
               key={n.to}
@@ -58,7 +60,7 @@ function Header({ overlay }: { overlay: boolean }) {
 
         <button
           type="button"
-          className="-mr-2 rounded-lg p-2 text-white md:hidden"
+          className="-mr-2 rounded-lg p-2 text-white lg:hidden"
           onClick={() => setOpen(!open)}
           aria-expanded={open}
           aria-controls="mobile-menu"
@@ -71,7 +73,7 @@ function Header({ overlay }: { overlay: boolean }) {
       </div>
 
       {open && (
-        <nav id="mobile-menu" aria-label="Main" className="mx-4 mb-4 rounded-2xl bg-ink p-2 shadow-2xl ring-1 ring-white/10 md:hidden">
+        <nav id="mobile-menu" aria-label="Main" className="mx-4 mb-4 rounded-2xl bg-ink p-2 shadow-2xl ring-1 ring-white/10 lg:hidden">
           {NAV.map((n) => (
             <NavLink
               key={n.to}

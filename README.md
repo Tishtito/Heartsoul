@@ -31,10 +31,10 @@ Set `VITE_API_URL` to the live API address before building, and add each app's l
 ## Website text
 
 The website's wording and home page slideshow are edited in the admin app under **Website** (Super Admins only):
-one tab each for the slideshow, Home, Services, About, Contact and Site details (name, contact details, footer,
+one tab each for the slideshow, Home, Services, About, Team, Testimonials, Contact and Site details (name, contact details, footer,
 seconds per slide). Changes are saved through the API and show the next time a visitor opens a page.
 
-Until someone edits them, the backend serves placeholder defaults; `apps/web/src/content.ts` holds the same defaults
+Until someone edits them, the backend serves the starting text from the company profile; `apps/web/src/content.ts` holds the same defaults
 so the site still renders while loading or if the API is down. The endpoints, shapes and limits are in
 [docs/website-api.md](docs/website-api.md). Set `VITE_WEB_URL` in `apps/admin/.env` so the admin's
 "View website" link opens the right site.

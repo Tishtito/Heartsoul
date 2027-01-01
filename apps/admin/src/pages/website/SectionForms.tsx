@@ -1,7 +1,7 @@
 /** One form per website section. Each saves the whole section with `PUT /website/{key}`. */
 import type { ReactNode } from "react";
 import { Input } from "@heartsoul/shared";
-import { ItemListEditor, LIMITS, PARAGRAPH_HINT, SectionForm, StringListEditor, TextField, useSectionForm, type SectionFormProps } from "./fields";
+import { ItemListEditor, LIMITS, PARAGRAPH_HINT, SectionForm, StringListEditor, TestimonialListEditor, TextField, useSectionForm, type SectionFormProps } from "./fields";
 
 function Group({ title, children }: { title: string; children: ReactNode }) {
   return (
@@ -81,6 +81,42 @@ export function AboutForm(props: SectionFormProps<"about">) {
         <TextField label="Heading" value={form.values_title} onChange={(v) => set("values_title", v)} max={LIMITS.short} error={fe("values_title")} />
         <ItemListEditor label="Values" noun="value" items={form.values} onChange={(v) => set("values", v)} max={LIMITS.values} path="values" fe={fe} onReorder={s.clearErrors} />
       </Group>
+      <Group title="Partner schools">
+        <TextField label="Heading" value={form.partners_title} onChange={(v) => set("partners_title", v)} max={LIMITS.short} error={fe("partners_title")} />
+        <ItemListEditor label="Partner schools" noun="school" titleLabel="School" bodyLabel="Levels or campuses" items={form.partners} onChange={(v) => set("partners", v)} max={LIMITS.partners} path="partners" fe={fe} onReorder={s.clearErrors} />
+      </Group>
+      <Group title="Competitions">
+        <TextField label="Heading" value={form.competitions_title} onChange={(v) => set("competitions_title", v)} max={LIMITS.short} error={fe("competitions_title")} />
+        <ItemListEditor label="Competitions" description="Shown in this order; put the newest first." noun="competition" titleLabel="Date" bodyLabel="Venue" items={form.competitions} onChange={(v) => set("competitions", v)} max={LIMITS.competitions} path="competitions" fe={fe} onReorder={s.clearErrors} />
+      </Group>
+    </SectionForm>
+  );
+}
+
+export function TestimonialsForm(props: SectionFormProps<"testimonials">) {
+  const s = useSectionForm("testimonials", props);
+  const { form, set, fe } = s;
+  return (
+    <SectionForm id="website-testimonials" title="Testimonials page" description="What schools say about the company." {...s} onSubmit={s.submit}>
+      <Group title="Page heading">
+        <TextField label="Title" value={form.title} onChange={(v) => set("title", v)} max={LIMITS.short} error={fe("title")} />
+        <TextField label="Introduction" value={form.intro} onChange={(v) => set("intro", v)} max={LIMITS.long} rows={2} error={fe("intro")} />
+      </Group>
+      <Group title="Testimonials">
+        <TestimonialListEditor items={form.items} onChange={(v) => set("items", v)} fe={fe} onReorder={s.clearErrors} />
+      </Group>
+    </SectionForm>
+  );
+}
+
+/** Heading of the Team page; the people are edited in TeamTab. */
+export function TeamForm(props: SectionFormProps<"team">) {
+  const s = useSectionForm("team", props);
+  const { form, set, fe } = s;
+  return (
+    <SectionForm id="website-team" title="Team page heading" {...s} onSubmit={s.submit}>
+      <TextField label="Title" value={form.title} onChange={(v) => set("title", v)} max={LIMITS.short} error={fe("title")} />
+      <TextField label="Introduction" value={form.intro} onChange={(v) => set("intro", v)} max={LIMITS.long} rows={2} error={fe("intro")} />
     </SectionForm>
   );
 }

@@ -5,15 +5,18 @@ import { Alert, Button, Modal, PageHeader, Spinner, Tabs, useApiData } from "@he
 import { api } from "../api";
 import type { WebsiteContent, WebsiteSections } from "../types";
 import SlidesTab from "./website/SlidesTab";
-import { AboutForm, ContactForm, HomeForm, ServicesForm, SiteForm } from "./website/SectionForms";
+import TeamTab from "./website/TeamTab";
+import { AboutForm, ContactForm, HomeForm, ServicesForm, SiteForm, TestimonialsForm } from "./website/SectionForms";
 
-type Tab = "slides" | "home" | "services" | "about" | "contact" | "site";
+type Tab = "slides" | "home" | "services" | "about" | "team" | "testimonials" | "contact" | "site";
 
 const TABS: { value: Tab; label: string }[] = [
   { value: "slides", label: "Slideshow" },
   { value: "home", label: "Home" },
   { value: "services", label: "Services" },
   { value: "about", label: "About" },
+  { value: "team", label: "Team" },
+  { value: "testimonials", label: "Testimonials" },
   { value: "contact", label: "Contact" },
   { value: "site", label: "Site details" },
 ];
@@ -92,6 +95,10 @@ export default function WebsitePage() {
         return <ServicesForm {...formProps("services")} />;
       case "about":
         return <AboutForm {...formProps("about")} />;
+      case "team":
+        return <TeamTab {...formProps("team")} />;
+      case "testimonials":
+        return <TestimonialsForm {...formProps("testimonials")} />;
       case "contact":
         return <ContactForm {...formProps("contact")} />;
       case "site":

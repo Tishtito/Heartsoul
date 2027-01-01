@@ -11,6 +11,7 @@ interface TeacherSaved {
 }
 
 interface TeacherForm {
+  campus_id?: string | number;
   name?: string;
   email?: string | null;
   phone?: string | null;
@@ -25,11 +26,13 @@ interface TeacherFormModalProps {
   onClose: () => void;
   onSaved: (res: TeacherSaved) => void;
   school: School;
+  /** Campus picked on the page, used for a new teacher. */
+  campusId: number | null;
   teacher: Teacher | null;
   classes: SchoolClass[] | null;
 }
 
-function TeacherFormModal({ open, onClose, onSaved, school, teacher, classes }: TeacherFormModalProps) {
+function TeacherFormModal({ open, onClose, onSaved, school, campusId, teacher, classes }: TeacherFormModalProps) {
   const [form, setForm] = useState<TeacherForm>({});
   const [error, setError] = useState<ApiError | null>(null);
   const [busy, setBusy] = useState(false);
@@ -38,6 +41,7 @@ function TeacherFormModal({ open, onClose, onSaved, school, teacher, classes }: 
     if (!open) return;
     setError(null);
     setForm({
+      campus_id: teacher?.campus_id ?? campusId ?? "",
       name: teacher?.user.name ?? "",
       email: teacher?.user.email ?? "",
       phone: teacher?.user.phone ?? "",
@@ -46,6 +50,7 @@ function TeacherFormModal({ open, onClose, onSaved, school, teacher, classes }: 
       class_id: "",
       is_active: teacher?.user.is_active ?? true,
     });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, teacher]);
 
   const set = (key: keyof TeacherForm) => (e: ChangeEvent<HTMLInputElement | HTMLSelectElement>) => setForm({ ...form, [key]: e.target.value });
@@ -56,6 +61,7 @@ function TeacherFormModal({ open, onClose, onSaved, school, teacher, classes }: 
     setError(null);
     const body = {
       ...form,
+      campus_id: school.campuses.length ? Number(form.campus_id) : undefined,
       email: form.email || null,
       phone: form.phone || null,
       gender: form.gender || null,
@@ -72,6 +78,8 @@ function TeacherFormModal({ open, onClose, onSaved, school, teacher, classes }: 
     }
   };
 
+  const hasCampuses = school.campuses.length > 0;
+  const campusClasses = hasCampuses ? classes?.filter((c) => c.campus_id === Number(form.campus_id)) : classes;
   const fe = (name: string) => error?.field(name);
 
   return (
@@ -93,6 +101,23 @@ function TeacherFormModal({ open, onClose, onSaved, school, teacher, classes }: 
       <form id="teacher-form" onSubmit={save} className="space-y-4">
         {error && !Object.keys(error.errors || {}).length && <Alert>{error.message}</Alert>}
         <div className="grid gap-4 sm:grid-cols-2">
+          {hasCampuses && (
+            <Select
+              className="sm:col-span-2"
+              label="Campus"
+              required
+              value={form.campus_id || ""}
+              onChange={(e) => setForm({ ...form, campus_id: e.target.value, class_id: "" })}
+              error={fe("campus_id")}
+            >
+              <option value="">Choose a campus</option>
+              {school.campuses.map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.name}
+                </option>
+              ))}
+            </Select>
+          )}
           <Input label="Full name" required value={form.name || ""} onChange={set("name")} error={fe("name")} />
           <Input label="Staff number" required value={form.staff_no || ""} onChange={set("staff_no")} error={fe("staff_no")} />
           <Input label="Email" type="email" value={form.email || ""} onChange={set("email")} error={fe("email")} />
@@ -105,7 +130,7 @@ function TeacherFormModal({ open, onClose, onSaved, school, teacher, classes }: 
           {!teacher && (
             <Select label="Class teacher of" value={form.class_id || ""} onChange={set("class_id")} error={fe("class_id")}>
               <option value="">No class yet</option>
-              {classes?.map((c) => (
+              {campusClasses?.map((c) => (
                 <option key={c.id} value={c.id}>
                   {c.name}
                   {c.class_teacher ? ` (now ${c.class_teacher.user.name})` : ""}
@@ -122,10 +147,10 @@ function TeacherFormModal({ open, onClose, onSaved, school, teacher, classes }: 
   );
 }
 
-export default function TeachersTab({ school }: { school: School }) {
+export default function TeachersTab({ school, campusId }: { school: School; campusId: number | null }) {
   const [search, setSearch] = useState("");
   const q = useDebounced(search);
-  const { data: teachers, loading, error, reload } = useApiData(() => api.get<Teacher[]>(`/schools/${school.id}/teachers`, { search: q }), [school.id, q]);
+  const { data: teachers, loading, error, reload } = useApiData(() => api.get<Teacher[]>(`/schools/${school.id}/teachers`, { search: q, campus_id: campusId }), [school.id, q, campusId]);
   const { data: classes } = useApiData(() => api.get<SchoolClass[]>(`/schools/${school.id}/classes`), [school.id]);
   const [editing, setEditing] = useState<Teacher | "new" | null>(null);
   const [password, setPassword] = useState<TempPasswordInfo | null>(null);
@@ -163,6 +188,7 @@ export default function TeachersTab({ school }: { school: School }) {
           <thead>
             <tr>
               <Th>Name</Th>
+              {school.campuses.length > 0 && <Th>Campus</Th>}
               <Th>Staff no</Th>
               <Th>Contact</Th>
               <Th>Class teacher of</Th>
@@ -174,6 +200,7 @@ export default function TeachersTab({ school }: { school: School }) {
             {teachers?.map((t) => (
               <tr key={t.id}>
                 <Td className="font-medium text-fg">{t.user.name}</Td>
+                {school.campuses.length > 0 && <Td>{t.campus?.name}</Td>}
                 <Td>{t.staff_no}</Td>
                 <Td>
                   <div>{t.user.email}</div>
@@ -199,6 +226,7 @@ export default function TeachersTab({ school }: { school: School }) {
         open={Boolean(editing)}
         teacher={editing === "new" ? null : editing}
         school={school}
+        campusId={campusId}
         classes={classes}
         onClose={() => setEditing(null)}
         onSaved={onSaved}
