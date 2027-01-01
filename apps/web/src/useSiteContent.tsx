@@ -1,6 +1,6 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
 import { API_URL } from "./api";
-import { DEFAULT_CONTENT, SECTION_KEYS, type SiteContent, type Slide } from "./content";
+import { DEFAULT_CONTENT, SECTION_KEYS, type SiteContent, type Slide, type TeamMember } from "./content";
 
 interface SiteContentState {
   content: SiteContent;
@@ -32,6 +32,11 @@ function merge(data: unknown): SiteContent {
   if (Array.isArray(data.slides)) {
     next.slides = data.slides.filter(
       (s): s is Slide => isObject(s) && typeof s.image_url === "string" && s.image_url !== "",
+    );
+  }
+  if (Array.isArray(data.team_members)) {
+    next.team_members = data.team_members.filter(
+      (m): m is TeamMember => isObject(m) && typeof m.name === "string" && m.name !== "" && typeof m.role === "string",
     );
   }
   const seconds = Number(next.site.slide_seconds);

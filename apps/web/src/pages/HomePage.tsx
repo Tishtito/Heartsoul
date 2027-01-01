@@ -16,7 +16,8 @@ function Arrow() {
 export default function HomePage() {
   usePageTitle();
   const { content } = useSiteContent();
-  const { home, services, about } = content;
+  const { home, services, about, testimonials } = content;
+  const featured = testimonials.items[0];
 
   const teasers = [
     { to: "/services", label: "Services", title: services.title, body: services.intro, dark: true },
@@ -53,8 +54,27 @@ export default function HomePage() {
         </section>
       )}
 
+      {/* Featured testimonial: the first one */}
+      {featured && (
+        <section className="py-20 sm:py-28">
+          <figure className="mx-auto max-w-4xl px-5 text-center sm:px-8">
+            <span className="mx-auto block h-1.5 w-10 rounded-full bg-sun" aria-hidden="true" />
+            <blockquote className="mt-8 font-display text-3xl leading-snug [text-wrap:balance] sm:text-4xl">“{featured.excerpt}”</blockquote>
+            <figcaption className="mt-8">
+              <p className="text-lg font-bold">{featured.name}</p>
+              <p className="text-ink-soft">
+                {featured.role}, {featured.organisation}
+              </p>
+            </figcaption>
+            <Link to="/testimonials" className="group mt-8 inline-flex items-center gap-2 font-bold">
+              {testimonials.title} <Arrow />
+            </Link>
+          </figure>
+        </section>
+      )}
+
       {/* Where to go next */}
-      <section className="py-20 sm:py-28">
+      <section className={featured ? "pb-20 sm:pb-28" : "py-20 sm:py-28"}>
         <div className="mx-auto grid max-w-6xl gap-5 px-5 sm:px-8 md:grid-cols-2">
           {teasers.map((t) => (
             <Link

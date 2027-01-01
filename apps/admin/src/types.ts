@@ -294,7 +294,7 @@ export interface AbsenceReport extends ReportBase {
 
 /* Website content (see frontend/docs/website-api.md) */
 
-/** A title + body pair: home highlights, services, about values. */
+/** A title + body pair: home highlights, services, about values, partners and competitions. */
 export interface Item {
   title: string;
   body: string;
@@ -337,6 +337,33 @@ export interface AboutSection {
   story_body: string;
   values_title: string;
   values: Item[];
+  partners_title: string;
+  /** School name + levels or campuses. */
+  partners: Item[];
+  competitions_title: string;
+  /** Date + venue. */
+  competitions: Item[];
+}
+
+export interface Testimonial {
+  /** Short version for the home page. */
+  excerpt: string;
+  quote: string;
+  name: string;
+  role: string;
+  organisation: string;
+}
+
+export interface TestimonialsSection {
+  title: string;
+  intro: string;
+  items: Testimonial[];
+}
+
+/** Heading of the Team page; the people are `team_members`. */
+export interface TeamSection {
+  title: string;
+  intro: string;
 }
 
 export interface ContactSection {
@@ -351,6 +378,8 @@ export interface WebsiteSections {
   home: HomeSection;
   services: ServicesSection;
   about: AboutSection;
+  testimonials: TestimonialsSection;
+  team: TeamSection;
   contact: ContactSection;
 }
 
@@ -368,7 +397,22 @@ export interface AdminSlide extends Slide {
   sort_order: number;
 }
 
-/** `GET /website`: every section plus the active slides. */
+/** Public team member shape. */
+export interface TeamMember {
+  id: number;
+  name: string;
+  role: string;
+  bio: string | null;
+  photo_url: string | null;
+}
+
+export interface AdminTeamMember extends TeamMember {
+  is_active: boolean;
+  sort_order: number;
+}
+
+/** `GET /website`: every section plus the active slides and team members. */
 export interface WebsiteContent extends WebsiteSections {
   slides: Slide[];
+  team_members: TeamMember[];
 }

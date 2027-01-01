@@ -5,7 +5,7 @@
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { Alert, Button, Card, Input, Textarea, cx, toApiError, type ApiError } from "@heartsoul/shared";
 import { api } from "../../api";
-import type { Item, SectionKey, WebsiteSections } from "../../types";
+import type { Item, SectionKey, Testimonial, WebsiteSections } from "../../types";
 
 /** Character and count limits, mirrored from the backend validation. */
 export const LIMITS = {
@@ -15,6 +15,10 @@ export const LIMITS = {
   highlights: 12,
   services: 24,
   values: 12,
+  partners: 40,
+  competitions: 20,
+  testimonials: 24,
+  excerpt: 300,
   subjectsMin: 1,
   subjectsMax: 10,
   slideSecondsMin: 3,
@@ -153,14 +157,15 @@ interface TextFieldProps {
   type?: string;
   placeholder?: string;
   className?: string;
+  required?: boolean;
 }
 
-/** Required text input or textarea with a character limit. */
-export function TextField({ label, value, onChange, max, hint, error, rows, type, placeholder, className }: TextFieldProps) {
+/** Text input or textarea with a character limit; required unless told otherwise. */
+export function TextField({ label, value, onChange, max, hint, error, rows, type, placeholder, className, required = true }: TextFieldProps) {
   const shared = {
     label,
     value,
-    required: true,
+    required,
     maxLength: max,
     placeholder,
     className,
@@ -237,6 +242,9 @@ interface ItemListEditorProps {
   description?: ReactNode;
   /** Singular name for one row, e.g. "service". */
   noun: string;
+  /** Field labels, when "Title" and "Text" are too vague. */
+  titleLabel?: string;
+  bodyLabel?: string;
   items: Item[];
   onChange: (items: Item[]) => void;
   max: number;
@@ -248,7 +256,7 @@ interface ItemListEditorProps {
 }
 
 /** Edit a list of title + body rows: add, remove, move up and down. */
-export function ItemListEditor({ label, description, noun, items, onChange, max, path, fe, onReorder }: ItemListEditorProps) {
+export function ItemListEditor({ label, description, noun, titleLabel = "Title", bodyLabel = "Text", items, onChange, max, path, fe, onReorder }: ItemListEditorProps) {
   const setRow = (i: number, patch: Partial<Item>) => onChange(items.map((row, j) => (j === i ? { ...row, ...patch } : row)));
   const restructure = (next: Item[]) => {
     onReorder?.();
@@ -271,8 +279,8 @@ export function ItemListEditor({ label, description, noun, items, onChange, max,
               <RowControls index={i} count={items.length} noun={noun} onMove={(to) => restructure(move(items, i, to))} onRemove={() => restructure(items.filter((_, j) => j !== i))} />
             </div>
             <div className="space-y-3">
-              <TextField label="Title" value={row.title} onChange={(title) => setRow(i, { title })} max={LIMITS.short} error={fe(`${path}.${i}.title`)} />
-              <TextField label="Text" value={row.body} onChange={(body) => setRow(i, { body })} max={LIMITS.long} rows={3} hint={PARAGRAPH_HINT} error={fe(`${path}.${i}.body`)} />
+              <TextField label={titleLabel} value={row.title} onChange={(title) => setRow(i, { title })} max={LIMITS.short} error={fe(`${path}.${i}.title`)} />
+              <TextField label={bodyLabel} value={row.body} onChange={(body) => setRow(i, { body })} max={LIMITS.long} rows={3} hint={PARAGRAPH_HINT} error={fe(`${path}.${i}.body`)} />
             </div>
           </li>
         ))}
@@ -280,6 +288,57 @@ export function ItemListEditor({ label, description, noun, items, onChange, max,
       <div className="mt-3 flex flex-wrap items-center gap-3">
         <Button variant="secondary" size="sm" disabled={full} onClick={() => onChange([...items, { title: "", body: "" }])}>
           + Add {noun}
+        </Button>
+        {full && <span className="text-xs text-fg-muted">The most you can have is {max}.</span>}
+      </div>
+    </div>
+  );
+}
+
+interface TestimonialListEditorProps {
+  items: Testimonial[];
+  onChange: (items: Testimonial[]) => void;
+  fe: (path: string) => string | undefined;
+  onReorder?: () => void;
+}
+
+/** Edit the testimonials: who said it, the full text and a short version. */
+export function TestimonialListEditor({ items, onChange, fe, onReorder }: TestimonialListEditorProps) {
+  const max = LIMITS.testimonials;
+  const setRow = (i: number, patch: Partial<Testimonial>) => onChange(items.map((row, j) => (j === i ? { ...row, ...patch } : row)));
+  const restructure = (next: Testimonial[]) => {
+    onReorder?.();
+    onChange(next);
+  };
+  const full = items.length >= max;
+
+  return (
+    <div>
+      <ListHeader label="Testimonials" description="Shown in this order. The first one also appears on the home page." count={items.length} max={max} />
+      <Alert className="mb-3">{fe("items")}</Alert>
+      {items.length === 0 && <p className="mb-3 rounded-lg bg-background-secondary px-3 py-4 text-center text-sm text-fg-secondary">No testimonials yet.</p>}
+      <ol className="space-y-3">
+        {items.map((row, i) => (
+          <li key={i} className="rounded-lg bg-background-secondary p-3 ring-1 ring-line sm:p-4">
+            <div className="mb-2 flex items-center justify-between gap-2">
+              <span className="text-xs font-semibold uppercase tracking-wide text-fg-muted">testimonial {i + 1}</span>
+              <RowControls index={i} count={items.length} noun="testimonial" onMove={(to) => restructure(move(items, i, to))} onRemove={() => restructure(items.filter((_, j) => j !== i))} />
+            </div>
+            <div className="space-y-3">
+              <div className="grid gap-3 sm:grid-cols-3">
+                <TextField label="Name" value={row.name} onChange={(name) => setRow(i, { name })} max={LIMITS.short} error={fe(`items.${i}.name`)} />
+                <TextField label="Role" value={row.role} onChange={(role) => setRow(i, { role })} max={LIMITS.short} error={fe(`items.${i}.role`)} />
+                <TextField label="School or organisation" value={row.organisation} onChange={(organisation) => setRow(i, { organisation })} max={LIMITS.short} error={fe(`items.${i}.organisation`)} />
+              </div>
+              <TextField label="Full testimonial" value={row.quote} onChange={(quote) => setRow(i, { quote })} max={LIMITS.long} rows={8} hint={PARAGRAPH_HINT} error={fe(`items.${i}.quote`)} />
+              <TextField label="Short version" value={row.excerpt} onChange={(excerpt) => setRow(i, { excerpt })} max={LIMITS.excerpt} rows={2} hint="One sentence from the testimonial, for the home page." error={fe(`items.${i}.excerpt`)} />
+            </div>
+          </li>
+        ))}
+      </ol>
+      <div className="mt-3 flex flex-wrap items-center gap-3">
+        <Button variant="secondary" size="sm" disabled={full} onClick={() => onChange([...items, { excerpt: "", quote: "", name: "", role: "", organisation: "" }])}>
+          + Add testimonial
         </Button>
         {full && <span className="text-xs text-fg-muted">The most you can have is {max}.</span>}
       </div>

@@ -3,10 +3,8 @@ import { useRef, useState, type ChangeEvent } from "react";
 import { Alert, Badge, Button, Card, Checkbox, EmptyState, LogoFull, Modal, Spinner, cx, errorMessage, useApiData } from "@heartsoul/shared";
 import { api } from "../../api";
 import type { AdminSlide } from "../../types";
+import { ACCEPTED_TYPES, checkFile } from "./photos";
 import { ICONS, IconButton, LIMITS } from "./fields";
-
-const ACCEPTED_TYPES = ["image/jpeg", "image/png", "image/webp"];
-const MAX_BYTES = 5 * 1024 * 1024;
 
 const arrowLeft = "M19 12H5m6-6-6 6 6 6";
 const arrowRight = "M5 12h14m-6-6 6 6-6 6";
@@ -18,13 +16,6 @@ interface Upload {
   name: string;
   status: UploadStatus;
   message?: string;
-}
-
-/** Why a file can't be uploaded, or null if it's fine. */
-function checkFile(file: File): string | null {
-  if (!ACCEPTED_TYPES.includes(file.type)) return "Not a JPG, PNG or WebP image.";
-  if (file.size > MAX_BYTES) return `Too large (${(file.size / 1024 / 1024).toFixed(1)} MB; the limit is 5 MB).`;
-  return null;
 }
 
 const statusLabel: Record<UploadStatus, string> = {
