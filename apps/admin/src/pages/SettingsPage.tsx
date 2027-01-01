@@ -172,7 +172,7 @@ function Holidays({ holidays, schools, reload, isSuper }: { holidays: Calendar["
               <span className="font-medium">{formatDate(h.date)}</span> · {h.name}
               <span className="text-fg-secondary"> · {h.school?.name || "All schools"}</span>
             </span>
-            {(isSuper || h.school_id) && (
+            {(isSuper || schools.some((s) => s.id === h.school_id)) && (
               <button type="button" className="text-xs text-danger-fg hover:underline" onClick={() => action.run(() => api.del(`/holidays/${h.id}`))}>
                 Remove
               </button>
@@ -180,7 +180,7 @@ function Holidays({ holidays, schools, reload, isSuper }: { holidays: Calendar["
           </li>
         ))}
       </ul>
-      <div className="grid gap-3 sm:grid-cols-4">
+      {(isSuper || schools.length > 0) && <div className="grid gap-3 sm:grid-cols-4">
         <Input label="Date" type="date" value={form.date} onChange={(e) => setForm({ ...form, date: e.target.value })} />
         <Input label="Name" placeholder="Jamhuri Day" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
         <Select label="Applies to" value={form.school_id} onChange={(e) => setForm({ ...form, school_id: e.target.value })}>
@@ -202,7 +202,7 @@ function Holidays({ holidays, schools, reload, isSuper }: { holidays: Calendar["
             Add holiday
           </Button>
         </div>
-      </div>
+      </div>}
     </Section>
   );
 }
@@ -266,7 +266,7 @@ export default function SettingsPage() {
       <Alert className="mb-4">{calendar.error?.message}</Alert>
       <div className="space-y-6">
         {calendar.data && <AcademicYears years={calendar.data.academic_years} reload={calendar.reload} isSuper={isSuper} />}
-        {calendar.data && schools && <Holidays holidays={calendar.data.holidays} schools={schools} reload={calendar.reload} isSuper={isSuper} />}
+        {calendar.data && schools && <Holidays holidays={calendar.data.holidays} schools={schools.filter((s) => s.can_manage)} reload={calendar.reload} isSuper={isSuper} />}
         {isSuper && lookups.data && <CurriculaLevels lookups={lookups.data} reload={lookups.reload} />}
       </div>
     </>

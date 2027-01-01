@@ -24,6 +24,7 @@ import {
   type Query,
 } from "@heartsoul/shared";
 import { api } from "../api";
+import { atCampus, classLabel } from "../campuses";
 import type { AbsenceReport, ClassReport, DayMark, School, SchoolClass, SchoolReport } from "../types";
 
 type ReportType = "class-week" | "class-month" | "school" | "absence";
@@ -37,6 +38,7 @@ type ShownReport =
 interface Options {
   type: ReportType;
   schoolId: string;
+  campusId: string;
   classId: string;
   week: string;
   month: string;
@@ -148,7 +150,7 @@ function SchoolTable({ data }: { data: SchoolReport }) {
       <tbody className="divide-y divide-line">
         {data.classes.map((c) => (
           <tr key={c.class_id}>
-            <Td className="font-medium text-fg">{c.class}</Td>
+            <Td className="font-medium text-fg">{[c.class, c.campus].filter(Boolean).join(" · ")}</Td>
             <Td>{c.class_teacher || "–"}</Td>
             <Td className="text-right tabular-nums">{c.learners}</Td>
             <Td className="text-right tabular-nums">{c.present}</Td>
@@ -188,7 +190,7 @@ function AbsenceTable({ data }: { data: AbsenceReport }) {
               <div className="font-medium text-fg">{l.name}</div>
               <div className="text-xs text-fg-secondary">{l.admission_no}</div>
             </Td>
-            <Td>{l.class}</Td>
+            <Td>{[l.class, l.campus].filter(Boolean).join(" · ")}</Td>
             <Td className="text-right tabular-nums">{l.present}</Td>
             <Td className="text-right tabular-nums">{l.absent}</Td>
             <Td className="text-right tabular-nums">{l.excused}</Td>
@@ -204,7 +206,7 @@ function AbsenceTable({ data }: { data: AbsenceReport }) {
 
 export default function ReportsPage() {
   const { data: schools } = useApiData(() => api.get<School[]>("/schools"), []);
-  const [opts, setOpts] = useState<Options>({ type: "class-week", schoolId: "", classId: "", week: today(), month: currentMonth(), threshold: 80 });
+  const [opts, setOpts] = useState<Options>({ type: "class-week", schoolId: "", campusId: "", classId: "", week: today(), month: currentMonth(), threshold: 80 });
   const { data: classes } = useApiData(() => (opts.schoolId ? api.get<SchoolClass[]>(`/schools/${opts.schoolId}/classes`) : []), [opts.schoolId]);
   const [report, setReport] = useState<ShownReport | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -214,13 +216,14 @@ export default function ReportsPage() {
     if (!opts.schoolId && schools?.length) setOpts((o) => ({ ...o, schoolId: String(schools[0].id) }));
   }, [schools, opts.schoolId]);
 
+  const school = schools?.find((s) => String(s.id) === opts.schoolId);
   const needsClass = opts.type.startsWith("class");
   const range = useMemo<DateRange>(() => (opts.type === "class-week" ? weekRange(opts.week) : monthRange(opts.month)), [opts.type, opts.week, opts.month]);
 
   const request = (): [string, Query] => {
     if (needsClass) return [`/reports/classes/${opts.classId}`, range];
-    if (opts.type === "school") return [`/reports/schools/${opts.schoolId}`, range];
-    return [`/reports/schools/${opts.schoolId}/frequent-absence`, { ...range, threshold: opts.threshold }];
+    if (opts.type === "school") return [`/reports/schools/${opts.schoolId}`, { ...range, campus_id: opts.campusId }];
+    return [`/reports/schools/${opts.schoolId}/frequent-absence`, { ...range, campus_id: opts.campusId, threshold: opts.threshold }];
   };
 
   const run = async () => {
@@ -243,7 +246,7 @@ export default function ReportsPage() {
   };
 
   const set = (key: keyof Options) => (e: ChangeEvent<HTMLInputElement | HTMLSelectElement>) => {
-    setOpts({ ...opts, [key]: e.target.value, ...(key === "schoolId" ? { classId: "" } : {}) });
+    setOpts({ ...opts, [key]: e.target.value, ...(key === "schoolId" ? { campusId: "", classId: "" } : key === "campusId" ? { classId: "" } : {}) });
     setReport(null);
   };
   const ready = opts.schoolId && (!needsClass || opts.classId);
@@ -268,12 +271,22 @@ export default function ReportsPage() {
               </option>
             ))}
           </Select>
+          {school && school.campuses.length > 1 && (
+            <Select label="Campus" value={opts.campusId} onChange={set("campusId")}>
+              <option value="">All campuses</option>
+              {school.campuses.map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.name}
+                </option>
+              ))}
+            </Select>
+          )}
           {needsClass && (
             <Select label="Class" value={opts.classId} onChange={set("classId")}>
               <option value="">Choose a class</option>
-              {classes?.map((c) => (
+              {classes?.filter(atCampus(Number(opts.campusId) || null)).map((c) => (
                 <option key={c.id} value={c.id}>
-                  {c.name}
+                  {school ? classLabel(c, school) : c.name}
                 </option>
               ))}
             </Select>

@@ -4,8 +4,8 @@ import { api } from "../../api";
 import type { School, SchoolToday } from "../../types";
 import RegisterViewModal from "../../components/RegisterViewModal";
 
-export default function TodayTab({ school }: { school: School }) {
-  const { data, loading, error, reload } = useApiData(() => api.get<SchoolToday>(`/schools/${school.id}/today`), [school.id]);
+export default function TodayTab({ school, campusId }: { school: School; campusId: number | null }) {
+  const { data, loading, error, reload } = useApiData(() => api.get<SchoolToday>(`/schools/${school.id}/today`, { campus_id: campusId }), [school.id, campusId]);
   const [viewing, setViewing] = useState<number | null>(null);
 
   if (loading && !data) {
@@ -56,6 +56,7 @@ export default function TodayTab({ school }: { school: School }) {
           <thead>
             <tr>
               <Th>Class</Th>
+              {school.campuses.length > 0 && <Th>Campus</Th>}
               <Th>Class teacher</Th>
               <Th>Register</Th>
               <Th className="text-right">Present</Th>
@@ -68,6 +69,7 @@ export default function TodayTab({ school }: { school: School }) {
             {classes.map((c) => (
               <tr key={c.class_id}>
                 <Td className="font-medium text-fg">{c.class}</Td>
+                {school.campuses.length > 0 && <Td>{c.campus}</Td>}
                 <Td>
                   {c.class_teacher || <span className="text-fg-muted">Not assigned</span>}
                   {c.class_teacher_phone && c.register_status !== "signed" && (

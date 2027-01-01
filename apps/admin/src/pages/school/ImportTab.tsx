@@ -16,7 +16,7 @@ const TYPES: Record<ImportType, { label: string; help: string }> = {
   },
 };
 
-export default function ImportTab({ school }: { school: School }) {
+export default function ImportTab({ school, campusId }: { school: School; campusId: number | null }) {
   const [type, setType] = useState<ImportType>("learners");
   const [file, setFile] = useState<File | null>(null);
   const [check, setCheck] = useState<ImportResult | null>(null);
@@ -24,7 +24,10 @@ export default function ImportTab({ school }: { school: School }) {
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
-  const history = useApiData(() => api.get<ImportBatch[]>(`/schools/${school.id}/imports`), [school.id]);
+  const history = useApiData(() => api.get<ImportBatch[]>(`/schools/${school.id}/imports`, { campus_id: campusId }), [school.id, campusId]);
+
+  const campus = school.campuses.find((c) => c.id === campusId);
+  const needsCampus = school.campuses.length > 0 && !campus;
 
   const reset = (nextType: ImportType = type) => {
     setType(nextType);
@@ -41,6 +44,7 @@ export default function ImportTab({ school }: { school: School }) {
     setError(null);
     const fd = new FormData();
     fd.append("file", file);
+    if (campusId) fd.append("campus_id", String(campusId));
     if (dryRun) fd.append("dry_run", "1");
     try {
       const res = await api.post<ImportResult>(`/schools/${school.id}/imports/${type}`, fd);
@@ -76,6 +80,7 @@ export default function ImportTab({ school }: { school: School }) {
             ))}
           </div>
 
+          {needsCampus && <Alert tone="amber" className="mb-4">Choose a campus above first. Each file is uploaded for one campus.</Alert>}
           <ol className="space-y-5 text-sm">
             <li>
               <p className="font-medium text-fg">1. Download the template</p>
@@ -89,7 +94,7 @@ export default function ImportTab({ school }: { school: School }) {
               <p className="text-fg-secondary">In Excel choose File → Save As → “CSV UTF-8”. Classes must already exist in the Classes tab.</p>
             </li>
             <li>
-              <p className="mb-2 font-medium text-fg">3. Upload and check</p>
+              <p className="mb-2 font-medium text-fg">3. Upload and check{campus ? ` for ${campus.name}` : ""}</p>
               <input
                 ref={inputRef}
                 type="file"
@@ -102,7 +107,7 @@ export default function ImportTab({ school }: { school: School }) {
                 className="block w-full text-sm text-fg-secondary file:mr-3 file:rounded-lg file:border-0 file:bg-primary-soft file:px-3 file:py-2 file:text-sm file:font-medium file:text-primary-text hover:file:bg-primary-soft"
               />
               <div className="mt-3 flex gap-2">
-                <Button variant="secondary" disabled={!file} loading={busy && !check} onClick={() => send(true)}>
+                <Button variant="secondary" disabled={!file || needsCampus} loading={busy && !check} onClick={() => send(true)}>
                   Check file
                 </Button>
                 {check && check.valid_rows > 0 && (
@@ -213,6 +218,7 @@ export default function ImportTab({ school }: { school: School }) {
                   {b.failed_rows > 0 && <span className="text-danger-fg"> · {b.failed_rows} failed</span>}
                 </p>
                 <p className="text-xs text-fg-secondary">
+                  {b.campus && `${b.campus.name} · `}
                   {b.file_name} · {b.uploader?.name} · {formatDateTime(b.created_at)}
                 </p>
               </li>

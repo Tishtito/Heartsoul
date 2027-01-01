@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from "react";
-import { Alert, Badge, Button, Checkbox, Input, Modal, PageHeader, Select, Spinner, Table, Td, Th, formatDateTime, toApiError, useApiData, type ApiError, type NamedItem } from "@heartsoul/shared";
+import { Alert, Badge, Button, Checkbox, Input, Modal, PageHeader, Select, Spinner, Table, Td, Th, formatDateTime, toApiError, useApiData, type ApiError } from "@heartsoul/shared";
 import { api } from "../api";
 import TempPasswordModal from "../components/TempPasswordModal";
 import type { Admin, School, TempPasswordInfo } from "../types";
@@ -11,6 +11,7 @@ interface AdminForm {
   role?: Admin["role"];
   is_active?: boolean;
   school_ids?: number[];
+  campus_ids?: number[];
 }
 
 /** Create/update response; `temporary_password` only when a new account was made. */
@@ -22,7 +23,7 @@ interface AdminSaved {
 interface AdminFormModalProps {
   open: boolean;
   admin: Admin | null;
-  schools: (School | NamedItem)[] | null;
+  schools: School[] | null;
   onClose: () => void;
   onSaved: (res: AdminSaved) => void;
 }
@@ -42,6 +43,7 @@ function AdminFormModal({ open, admin, schools, onClose, onSaved }: AdminFormMod
       role: admin?.role ?? "admin",
       is_active: admin?.is_active ?? true,
       school_ids: admin?.schools?.map((s) => s.id) ?? [],
+      campus_ids: admin?.campuses?.map((c) => c.id) ?? [],
     });
   }, [open, admin]);
 
@@ -60,9 +62,9 @@ function AdminFormModal({ open, admin, schools, onClose, onSaved }: AdminFormMod
     }
   };
 
-  const toggleSchool = (id: number) => {
-    const ids = form.school_ids ?? [];
-    setForm({ ...form, school_ids: ids.includes(id) ? ids.filter((x) => x !== id) : [...ids, id] });
+  const toggle = (key: "school_ids" | "campus_ids", id: number) => {
+    const ids = form[key] ?? [];
+    setForm({ ...form, [key]: ids.includes(id) ? ids.filter((x) => x !== id) : [...ids, id] });
   };
   const fe = (n: string) => error?.field(n);
 
@@ -89,7 +91,7 @@ function AdminFormModal({ open, admin, schools, onClose, onSaved }: AdminFormMod
           <Input label="Email" type="email" required value={form.email || ""} onChange={(e) => setForm({ ...form, email: e.target.value })} error={fe("email")} />
           <Input label="Phone" value={form.phone || ""} onChange={(e) => setForm({ ...form, phone: e.target.value })} error={fe("phone")} />
           <Select label="Role" value={form.role} onChange={(e) => setForm({ ...form, role: e.target.value as Admin["role"] })}>
-            <option value="admin">Admin (assigned schools only)</option>
+            <option value="admin">Admin (assigned schools or campuses only)</option>
             <option value="super_admin">Super Admin (everything)</option>
           </Select>
         </div>
@@ -98,7 +100,16 @@ function AdminFormModal({ open, admin, schools, onClose, onSaved }: AdminFormMod
             <legend className="mb-2 text-sm font-medium text-fg-secondary">Schools this admin manages</legend>
             <div className="grid gap-2 sm:grid-cols-2">
               {schools?.map((s) => (
-                <Checkbox key={s.id} label={s.name} checked={form.school_ids?.includes(s.id)} onChange={() => toggleSchool(s.id)} />
+                <div key={s.id}>
+                  <Checkbox label={s.campuses.length ? `${s.name} (whole school)` : s.name} checked={form.school_ids?.includes(s.id)} onChange={() => toggle("school_ids", s.id)} />
+                  {s.campuses.length > 0 && !form.school_ids?.includes(s.id) && (
+                    <div className="mt-2 space-y-2 border-l border-line pl-4">
+                      {s.campuses.map((c) => (
+                        <Checkbox key={c.id} label={`${c.name} only`} checked={form.campus_ids?.includes(c.id)} onChange={() => toggle("campus_ids", c.id)} />
+                      ))}
+                    </div>
+                  )}
+                </div>
               ))}
             </div>
           </fieldset>
@@ -128,7 +139,7 @@ export default function AdminsPage() {
 
   return (
     <>
-      <PageHeader title="Administrators" subtitle="Admins only see and manage the schools assigned to them." actions={<Button onClick={() => setEditing("new")}>Add administrator</Button>} />
+      <PageHeader title="Administrators" subtitle="Admins only see and manage the schools or campuses assigned to them." actions={<Button onClick={() => setEditing("new")}>Add administrator</Button>} />
       <Alert>{error?.message}</Alert>
       {loading && !admins ? (
         <div className="flex justify-center py-10 text-primary">
@@ -154,7 +165,7 @@ export default function AdminsPage() {
                   <div className="text-xs text-fg-secondary">{a.email}</div>
                 </Td>
                 <Td>{a.role === "super_admin" ? <Badge tone="brand">Super Admin</Badge> : <Badge>Admin</Badge>}</Td>
-                <Td className="whitespace-normal">{a.role === "super_admin" ? "All schools" : a.schools.map((s) => s.name).join(", ") || "–"}</Td>
+                <Td className="whitespace-normal">{a.role === "super_admin" ? "All schools" : [...a.schools.map((s) => s.name), ...a.campuses.map((c) => `${c.school?.name}: ${c.name}`)].join(", ") || "–"}</Td>
                 <Td>{a.last_login_at ? formatDateTime(a.last_login_at) : "Never"}</Td>
                 <Td>{a.is_active ? <Badge tone="green">Active</Badge> : <Badge tone="red">Inactive</Badge>}</Td>
                 <Td className="space-x-3 text-right">

@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { Alert, Button, EmptyState, Input, Modal, Select, Spinner, Table, Td, Th, errorMessage, toApiError, useApiData, type ApiError } from "@heartsoul/shared";
 import { api } from "../../api";
+import { atCampus, classLabel } from "../../campuses";
 import { useLookups } from "../../hooks/useLookups";
 import type { Grade, Lookups, School, SchoolClass, Teacher } from "../../types";
 
@@ -10,20 +11,23 @@ interface ClassFormModalProps {
   /** "lookups" when a custom grade was added, so the grade list reloads. */
   onSaved?: (what?: "lookups") => void;
   school: School;
+  /** Campus picked on the page, used for a new class. */
+  campusId: number | null;
   klass: SchoolClass | null;
   lookups: Lookups | null;
   teachers: Teacher[] | null;
 }
 
 interface ClassForm {
+  campus_id: string | number;
   grade_id: string | number;
   stream: string;
   class_teacher_id: string | number;
   academic_year_id: string | number;
 }
 
-function ClassFormModal({ open, onClose, onSaved, school, klass, lookups, teachers }: ClassFormModalProps) {
-  const [form, setForm] = useState<ClassForm>({ grade_id: "", stream: "", class_teacher_id: "", academic_year_id: "" });
+function ClassFormModal({ open, onClose, onSaved, school, campusId, klass, lookups, teachers }: ClassFormModalProps) {
+  const [form, setForm] = useState<ClassForm>({ campus_id: "", grade_id: "", stream: "", class_teacher_id: "", academic_year_id: "" });
   const [error, setError] = useState<ApiError | null>(null);
   const [busy, setBusy] = useState(false);
   const [customGrade, setCustomGrade] = useState<{ curriculum_id: number | undefined; name: string } | null>(null);
@@ -33,11 +37,13 @@ function ClassFormModal({ open, onClose, onSaved, school, klass, lookups, teache
     setError(null);
     setCustomGrade(null);
     setForm({
+      campus_id: klass?.campus_id ?? campusId ?? "",
       grade_id: klass?.grade_id ?? "",
       stream: klass?.stream ?? "",
       class_teacher_id: klass?.class_teacher_id ?? "",
       academic_year_id: klass?.academic_year_id ?? "",
     });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, klass]);
 
   // Default a new class to the current academic year once the list has loaded.
@@ -46,10 +52,29 @@ function ClassFormModal({ open, onClose, onSaved, school, klass, lookups, teache
     if (open && current) setForm((f) => (f.academic_year_id ? f : { ...f, academic_year_id: current }));
   }, [open, lookups]);
 
-  // Only the grades of the curricula this school follows.
-  const curriculumIds = school.curricula.map((c) => c.id);
+  const hasCampuses = school.campuses.length > 0;
+  const campus = school.campuses.find((c) => c.id === Number(form.campus_id));
+  // Only the curricula followed by the campus, or by the school when it has none.
+  const curricula = hasCampuses ? (campus?.curricula ?? []) : school.curricula;
+  const curriculumIds = curricula.map((c) => c.id);
   const grades = (lookups?.grades || []).filter((g) => curriculumIds.includes(g.curriculum_id));
-  const byCurriculum = school.curricula.map((c) => ({ ...c, grades: grades.filter((g) => g.curriculum_id === c.id) }));
+  const byCurriculum = curricula.map((c) => ({ ...c, grades: grades.filter((g) => g.curriculum_id === c.id) }));
+
+  // A class that changes campus can bring its class teacher along.
+  const movingTeacherId = klass && campus && klass.campus_id !== campus.id ? klass.class_teacher_id : null;
+  const campusTeachers = teachers?.filter((t) => !hasCampuses || t.campus_id === campus?.id || t.id === movingTeacherId);
+
+  const changeCampus = (value: string) => {
+    const next = school.campuses.find((c) => c.id === Number(value));
+    const grade = lookups?.grades.find((g) => g.id === Number(form.grade_id));
+    setCustomGrade(null);
+    setForm({
+      ...form,
+      campus_id: value,
+      grade_id: next?.curricula.some((c) => c.id === grade?.curriculum_id) ? form.grade_id : "",
+      class_teacher_id: klass?.class_teacher_id ?? "",
+    });
+  };
 
   const addGrade = async () => {
     try {
@@ -67,6 +92,7 @@ function ClassFormModal({ open, onClose, onSaved, school, klass, lookups, teache
     setBusy(true);
     setError(null);
     const body = {
+      ...(hasCampuses && { campus_id: Number(form.campus_id) }),
       grade_id: Number(form.grade_id),
       stream: form.stream || null,
       class_teacher_id: form.class_teacher_id ? Number(form.class_teacher_id) : null,
@@ -102,8 +128,18 @@ function ClassFormModal({ open, onClose, onSaved, school, klass, lookups, teache
     >
       <form id="class-form" onSubmit={save} className="space-y-4">
         {error && !error.field("grade_id") && <Alert>{error.field("name") || error.message}</Alert>}
+        {hasCampuses && (
+          <Select label="Campus" required value={form.campus_id} onChange={(e) => changeCampus(e.target.value)} error={error?.field("campus_id")}>
+            <option value="">Choose a campus</option>
+            {school.campuses.map((c) => (
+              <option key={c.id} value={c.id}>
+                {c.name}
+              </option>
+            ))}
+          </Select>
+        )}
         <div className="grid gap-4 sm:grid-cols-2">
-          <Select label="Grade" required value={form.grade_id} onChange={(e) => setForm({ ...form, grade_id: e.target.value })} error={error?.field("grade_id")}>
+          <Select label="Grade" required disabled={hasCampuses && !campus} value={form.grade_id} onChange={(e) => setForm({ ...form, grade_id: e.target.value })} error={error?.field("grade_id")}>
             <option value="">Choose a grade</option>
             {byCurriculum.map((c) => (
               <optgroup key={c.id} label={c.name}>
@@ -124,7 +160,7 @@ function ClassFormModal({ open, onClose, onSaved, school, klass, lookups, teache
             <p className="mb-2 text-sm font-medium">New custom grade</p>
             <div className="flex flex-col gap-2 sm:flex-row">
               <Select value={customGrade.curriculum_id ?? ""} onChange={(e) => setCustomGrade({ ...customGrade, curriculum_id: Number(e.target.value) })}>
-                {school.curricula.map((c) => (
+                {curricula.map((c) => (
                   <option key={c.id} value={c.id}>
                     {c.name}
                   </option>
@@ -137,16 +173,16 @@ function ClassFormModal({ open, onClose, onSaved, school, klass, lookups, teache
             </div>
           </div>
         ) : (
-          <button type="button" className="text-sm font-medium text-primary-text hover:underline" onClick={() => setCustomGrade({ curriculum_id: school.curricula[0]?.id, name: "" })}>
+          school.can_manage && curricula.length > 0 && <button type="button" className="text-sm font-medium text-primary-text hover:underline" onClick={() => setCustomGrade({ curriculum_id: curricula[0]?.id, name: "" })}>
             + Add a custom grade name
           </button>
         )}
 
         <Select label="Class teacher" value={form.class_teacher_id} onChange={(e) => setForm({ ...form, class_teacher_id: e.target.value })} error={error?.field("class_teacher_id")}>
           <option value="">Not assigned yet</option>
-          {teachers?.map((t) => (
+          {campusTeachers?.map((t) => (
             <option key={t.id} value={t.id}>
-              {t.user.name} ({t.staff_no})
+              {t.user.name} ({t.staff_no}){t.id === movingTeacherId ? " – moves with the class" : ""}
             </option>
           ))}
         </Select>
@@ -166,13 +202,14 @@ function ClassFormModal({ open, onClose, onSaved, school, klass, lookups, teache
 }
 
 interface PromoteModalProps {
+  school: School;
   klass: SchoolClass | null;
   classes: SchoolClass[];
   onClose: () => void;
   onDone: () => void;
 }
 
-function PromoteModal({ klass, classes, onClose, onDone }: PromoteModalProps) {
+function PromoteModal({ school, klass, classes, onClose, onDone }: PromoteModalProps) {
   const [target, setTarget] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -216,7 +253,7 @@ function PromoteModal({ klass, classes, onClose, onDone }: PromoteModalProps) {
           .filter((c) => c.id !== klass.id)
           .map((c) => (
             <option key={c.id} value={c.id}>
-              {c.name}
+              {classLabel(c, school)}
             </option>
           ))}
       </Select>
@@ -224,14 +261,14 @@ function PromoteModal({ klass, classes, onClose, onDone }: PromoteModalProps) {
   );
 }
 
-export default function ClassesTab({ school }: { school: School }) {
+export default function ClassesTab({ school, campusId }: { school: School; campusId: number | null }) {
   const { data: classes, loading, error, reload } = useApiData(() => api.get<SchoolClass[]>(`/schools/${school.id}/classes`), [school.id]);
-  const { data: teachers } = useApiData(() => api.get<Teacher[]>(`/schools/${school.id}/teachers`), [school.id]);
+  const { data: teachers, reload: reloadTeachers } = useApiData(() => api.get<Teacher[]>(`/schools/${school.id}/teachers`), [school.id]);
   const lookups = useLookups(school.id);
   const [editing, setEditing] = useState<SchoolClass | "new" | null>(null);
   const [promoting, setPromoting] = useState<SchoolClass | null>(null);
 
-  const sorted = useMemo(() => classes || [], [classes]);
+  const sorted = useMemo(() => (classes || []).filter(atCampus(campusId)), [classes, campusId]);
 
   return (
     <div className="space-y-4">
@@ -251,6 +288,7 @@ export default function ClassesTab({ school }: { school: School }) {
           <thead>
             <tr>
               <Th>Class</Th>
+              {school.campuses.length > 0 && <Th>Campus</Th>}
               <Th>Curriculum</Th>
               <Th>Class teacher</Th>
               <Th className="text-right">Learners</Th>
@@ -262,6 +300,7 @@ export default function ClassesTab({ school }: { school: School }) {
             {sorted.map((c) => (
               <tr key={c.id}>
                 <Td className="font-medium text-fg">{c.name}</Td>
+                {school.campuses.length > 0 && <Td>{c.campus?.name}</Td>}
                 <Td>{c.grade?.curriculum?.name}</Td>
                 <Td>{c.class_teacher?.user?.name || <span className="text-fg-muted">Not assigned</span>}</Td>
                 <Td className="text-right tabular-nums">{c.learner_count}</Td>
@@ -284,12 +323,19 @@ export default function ClassesTab({ school }: { school: School }) {
         open={Boolean(editing)}
         klass={editing === "new" ? null : editing}
         school={school}
+        campusId={campusId}
         lookups={lookups.data}
         teachers={teachers}
         onClose={() => setEditing(null)}
-        onSaved={(what) => (what === "lookups" ? lookups.reload() : reload())}
+        onSaved={(what) => {
+          if (what === "lookups") lookups.reload();
+          else {
+            reload();
+            reloadTeachers(); // one may have moved campus with the class
+          }
+        }}
       />
-      <PromoteModal klass={promoting} classes={sorted} onClose={() => setPromoting(null)} onDone={reload} />
+      <PromoteModal school={school} klass={promoting} classes={classes || []} onClose={() => setPromoting(null)} onDone={reload} />
     </div>
   );
 }

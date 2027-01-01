@@ -11,6 +11,21 @@ export interface Paginated<T> {
   total: number;
 }
 
+export interface Campus extends NamedItem {
+  school_id: number;
+  address: string | null;
+  phone: string | null;
+  email: string | null;
+  head_teacher: string | null;
+  curricula: NamedItem[];
+}
+
+export interface CampusWithCounts extends Campus {
+  learner_count: number;
+  class_count: number;
+  teacher_count: number;
+}
+
 export interface School {
   id: number;
   name: string;
@@ -22,8 +37,13 @@ export interface School {
   backfill_limit_days?: number | null;
   logo_url?: string | null;
   is_active: boolean;
+  /** With campuses, every curriculum followed at any of them. */
   curricula: NamedItem[];
   levels: NamedItem[];
+  /** The campuses this user manages; empty when the school has none. */
+  campuses: Campus[];
+  /** False for an Admin of only some campuses: they can't change the school itself. */
+  can_manage: boolean;
   learner_count: number;
   class_count: number;
   teacher_count: number;
@@ -71,6 +91,8 @@ export interface TeacherUser {
 export interface Teacher {
   id: number;
   staff_no: string;
+  campus_id: number | null;
+  campus?: NamedItem | null;
   gender: string | null;
   user: TeacherUser;
   classes: NamedItem[];
@@ -81,6 +103,8 @@ export interface SchoolClass {
   name: string;
   stream: string | null;
   grade_id: number;
+  campus_id: number | null;
+  campus?: NamedItem | null;
   class_teacher_id: number | null;
   academic_year_id: number | null;
   learner_count: number;
@@ -109,7 +133,7 @@ export interface Learner {
   date_of_birth: string | null;
   status: LearnerStatus;
   school_class_id: number;
-  school_class?: NamedItem | null;
+  school_class?: (NamedItem & { campus?: NamedItem | null }) | null;
   guardians: LearnerGuardian[];
 }
 
@@ -141,6 +165,7 @@ export interface RegisterView {
 export interface TodayClass {
   class_id: number;
   class: string;
+  campus: string | null;
   class_teacher: string | null;
   class_teacher_phone: string | null;
   register_status: "signed" | "draft" | "not_started";
@@ -165,6 +190,8 @@ export interface Admin {
   is_active: boolean;
   last_login_at: string | null;
   schools: NamedItem[];
+  /** Single campuses, in schools not managed as a whole. */
+  campuses: (NamedItem & { school_id: number; school?: NamedItem | null })[];
 }
 
 /** Shown once in TempPasswordModal after an account is created or reset. */
@@ -195,6 +222,7 @@ export interface ImportBatch {
   success_rows: number;
   failed_rows: number;
   created_at: string;
+  campus?: NamedItem | null;
   uploader?: { name: string } | null;
 }
 
@@ -251,6 +279,7 @@ export interface SchoolReport extends ReportBase {
   classes: (Counts & {
     class_id: number;
     class: string;
+    campus: string | null;
     class_teacher: string | null;
     learners: number;
     registers_signed: number;
@@ -260,7 +289,7 @@ export interface SchoolReport extends ReportBase {
 
 export interface AbsenceReport extends ReportBase {
   threshold: number;
-  learners: (Counts & { learner_id: number; name: string; admission_no: string; class: string })[];
+  learners: (Counts & { learner_id: number; name: string; admission_no: string; class: string; campus: string | null })[];
 }
 
 /* Website content (see frontend/docs/website-api.md) */

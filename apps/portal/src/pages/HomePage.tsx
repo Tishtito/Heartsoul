@@ -8,6 +8,7 @@ interface MyClass {
   name: string;
   learner_count: number;
   school: { id: number; name: string };
+  campus: { id: number; name: string } | null;
   today: { is_school_day: boolean; status: RegisterStatus };
 }
 
@@ -37,7 +38,7 @@ export default function HomePage() {
                 <div>
                   <h2 className="font-display text-xl font-semibold text-fg">{c.name}</h2>
                   <p className="text-sm text-fg-secondary">
-                    {c.school.name} · {c.learner_count} learners
+                    {[c.school.name, c.campus?.name].filter(Boolean).join(", ")} · {c.learner_count} learners
                   </p>
                 </div>
                 {c.today.is_school_day ? <RegisterStatusBadge status={c.today.status} /> : <span className="text-xs text-fg-secondary">No school today</span>}

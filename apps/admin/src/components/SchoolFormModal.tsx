@@ -1,6 +1,8 @@
 import { useEffect, useState, type ChangeEvent, type FormEvent } from "react";
 import { Alert, Button, Checkbox, Input, Modal, toApiError, useApiData, type ApiError } from "@heartsoul/shared";
 import { api } from "../api";
+import { campusBody, emptyCampus, type CampusDraft } from "../campuses";
+import CampusFields from "./CampusFields";
 import type { Lookups, School } from "../types";
 
 interface SchoolForm {
@@ -38,6 +40,8 @@ interface SchoolFormModalProps {
 export default function SchoolFormModal({ open, onClose, onSaved, school }: SchoolFormModalProps) {
   const { data: lookups } = useApiData(() => (open ? api.get<Lookups>("/lookups") : null), [open]);
   const [form, setForm] = useState<SchoolForm>(empty);
+  /** New schools only; null = no campuses. Later changes are made in the Campuses tab. */
+  const [campuses, setCampuses] = useState<CampusDraft[] | null>(null);
   const [logo, setLogo] = useState<File | null>(null);
   const [error, setError] = useState<ApiError | null>(null);
   const [busy, setBusy] = useState(false);
@@ -46,6 +50,7 @@ export default function SchoolFormModal({ open, onClose, onSaved, school }: Scho
     if (!open) return;
     setError(null);
     setLogo(null);
+    setCampuses(null);
     setForm(
       school
         ? {
@@ -68,7 +73,13 @@ export default function SchoolFormModal({ open, onClose, onSaved, school }: Scho
     setBusy(true);
     setError(null);
     try {
-      const body = { ...form, backfill_limit_days: form.backfill_limit_days === "" ? null : Number(form.backfill_limit_days) };
+      const perCampus = campuses !== null || Boolean(school?.campuses.length);
+      const body = {
+        ...form,
+        curriculum_ids: perCampus ? undefined : form.curriculum_ids,
+        campuses: campuses?.map(campusBody),
+        backfill_limit_days: form.backfill_limit_days === "" ? null : Number(form.backfill_limit_days),
+      };
       const saved = school ? await api.put<School>(`/schools/${school.id}`, body) : await api.post<School>("/schools", body);
       if (logo) {
         const fd = new FormData();
@@ -117,15 +128,44 @@ export default function SchoolFormModal({ open, onClose, onSaved, school }: Scho
           {school && <Input label="Code" value={school.code} readOnly disabled hint="Assigned automatically" />}
         </div>
 
-        <fieldset>
-          <legend className="mb-2 text-sm font-medium text-fg-secondary">Curriculum</legend>
-          <div className="flex flex-wrap gap-x-5 gap-y-2">
-            {lookups?.curricula.map((c) => (
-              <Checkbox key={c.id} label={c.name} checked={form.curriculum_ids.includes(c.id)} onChange={() => toggle("curriculum_ids", c.id)} />
+        {!school && <Checkbox label="This school has campuses" checked={campuses !== null} onChange={(e) => setCampuses(e.target.checked ? [emptyCampus] : null)} />}
+
+        {school?.campuses.length ? (
+          <p className="text-sm text-fg-secondary">
+            <span className="font-medium">Curriculum:</span> {school.curricula.map((c) => c.name).join(" / ")}. Set for each campus in the Campuses tab.
+          </p>
+        ) : campuses ? (
+          <div className="space-y-3">
+            {campuses.map((c, i) => (
+              <div key={i} className="rounded-lg bg-background-secondary p-3">
+                <CampusFields
+                  value={c}
+                  onChange={(next) => setCampuses(campuses.map((x, j) => (j === i ? next : x)))}
+                  curricula={lookups?.curricula}
+                  error={(f) => fe(`campuses.${i}.${f}`)}
+                />
+                {campuses.length > 1 && (
+                  <button type="button" className="mt-2 text-xs text-danger-fg hover:underline" onClick={() => setCampuses(campuses.filter((_, j) => j !== i))}>
+                    Remove campus
+                  </button>
+                )}
+              </div>
             ))}
+            <button type="button" className="text-sm font-medium text-primary-text hover:underline" onClick={() => setCampuses([...campuses, emptyCampus])}>
+              + Add another campus
+            </button>
           </div>
-          {fe("curriculum_ids") && <p className="mt-1 text-xs text-danger-fg">{fe("curriculum_ids")}</p>}
-        </fieldset>
+        ) : (
+          <fieldset>
+            <legend className="mb-2 text-sm font-medium text-fg-secondary">Curriculum</legend>
+            <div className="flex flex-wrap gap-x-5 gap-y-2">
+              {lookups?.curricula.map((c) => (
+                <Checkbox key={c.id} label={c.name} checked={form.curriculum_ids.includes(c.id)} onChange={() => toggle("curriculum_ids", c.id)} />
+              ))}
+            </div>
+            {fe("curriculum_ids") && <p className="mt-1 text-xs text-danger-fg">{fe("curriculum_ids")}</p>}
+          </fieldset>
+        )}
 
         <fieldset>
           <legend className="mb-2 text-sm font-medium text-fg-secondary">Levels offered</legend>
